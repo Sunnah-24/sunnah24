@@ -5898,7 +5898,7 @@ function renderNaflPrayerTimes(now = new Date()) {
           </div>
           <div class="nafl-minimal-right">
             <strong class="prohibited-time-pill nafl-minimal-time-pill">${item.timeRangeText}</strong>
-            <button type="button" class="nafl-corner-info-btn" data-nafl-proof="${item.id}" aria-label="Hadith Proof" title="Hadith Proof">i</button>
+            <button type="button" class="nafl-corner-info-btn s24-ayat-corner-info-btn" data-nafl-proof="${item.id}" aria-label="Hadith Proof" title="Hadith Proof">i</button>
           </div>
         </div>
       `;
@@ -6377,6 +6377,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
 
 
 
