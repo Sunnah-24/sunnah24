@@ -13488,3 +13488,74 @@ html[data-theme="dark"] .tibb-reader-body-card [style*="background-color: var(--
   border-color: rgba(52, 211, 153, 0.26) !important;
 }
 
+
+
+/* ==========================================================================
+   V15.3 STYLIZED CURVEY NAFL `i` BUTTON & HERO STREAK INNER RING CLEARANCE
+   1. Transforms `.nafl-corner-info-btn` into a refined curvey/stylized
+      calligraphic info emblem with soft emerald gradient & organic curves.
+   2. Adjusts `.streak-circle-inner` & `small[data-i18n="day_streak"]` inside
+      `.hero-card.hero-card-compact` so "দিনের ধারাবাহিকতা" sits comfortably
+      centered inside the circular progress ring without touching the ring arc.
+   ========================================================================== */
+
+/* 1. Exact Copy of `.s24-ayat-corner-info-btn` from আল-কুরআনের গূঢ় তাৎপর্যপূর্ণ আয়াত */
+#nafl-salah-card .nafl-corner-info-btn.s24-ayat-corner-info-btn {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  left: auto !important;
+  flex-shrink: 0 !important;
+}
+
+/* 2. Hero Streak Circle Inner Content Spacing ("দিনের ধারাবাহিকতা") */
+.hero-card.hero-card-compact .streak-circle-wrapper {
+  width: 96px !important;
+  height: 96px !important;
+}
+
+.hero-card.hero-card-compact .streak-circle-wrapper .progress-ring-svg {
+  width: 96px !important;
+  height: 96px !important;
+}
+
+.hero-card.hero-card-compact .streak-circle-inner {
+  width: 72px !important;
+  height: 72px !important;
+  padding: 4px 5px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 1px !important;
+  box-sizing: border-box !important;
+}
+
+.hero-card.hero-card-compact .streak-circle-inner .streak-flame {
+  font-size: 0.92rem !important;
+  line-height: 1 !important;
+  margin-bottom: 0 !important;
+}
+
+.hero-card.hero-card-compact .streak-circle-inner strong#streak-count {
+  font-size: 1.02rem !important;
+  line-height: 1.08 !important;
+  margin: 0 !important;
+}
+
+.hero-card.hero-card-compact .streak-circle-inner small[data-i18n="day_streak"],
+.hero-card.hero-card-compact .streak-circle-inner small {
+  font-size: 0.51rem !important;
+  font-weight: 600 !important;
+  line-height: 1.16 !important;
+  max-width: 56px !important;
+  width: 56px !important;
+  white-space: normal !important;
+  word-break: keep-all !important;
+  overflow-wrap: break-word !important;
+  text-align: center !important;
+  letter-spacing: -0.015em !important;
+  margin: 0 auto !important;
+  display: block !important;
+}
+
