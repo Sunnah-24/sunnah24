@@ -1,7 +1,8 @@
-// ============================================================================
+﻿// ============================================================================
 // SUNNAH 24 — UI RENDERERS, SVG SCENES, INTERACTIVE MODALS, NAVIGATION STACK
 // & APPLICATION BOOTSTRAPPER
 // ============================================================================
+
 
 // ============================================================================
 // WORLD-STANDARD STRICT TIME-WINDOW LOCK, REGIONAL SEASONAL ISLAMIC PRAYER
@@ -10,6 +11,8 @@
 const HERO_RING_CIRCUMFERENCE = 245.04;   // 2 * PI * 39 (Sleek 92x92 Hero Ring)
 const TASBIH_RING_CIRCUMFERENCE = 703.72; // 2 * PI * 112
 const DUA_RING_CIRCUMFERENCE = 150.8;     // 2 * PI * 24
+
+
 
 
 function getHabitIconMeta(habit) {
@@ -28,12 +31,14 @@ function getHabitIconMeta(habit) {
   return phaseIcons[habit?.phase] || { icon: "☪️", theme: "emerald" };
 }
 
+
 function getDuaIconMeta(dua) {
   if (dua && DUA_CIRCULAR_ICONS[dua.id]) {
     return DUA_CIRCULAR_ICONS[dua.id];
   }
   return { icon: "🤲", theme: "emerald" };
 }
+
 
 function formatShortWaqtClock(totalMins, locale = appState.locale) {
   const clamped = ((Math.round(totalMins) % 1440) + 1440) % 1440;
@@ -44,6 +49,7 @@ function formatShortWaqtClock(totalMins, locale = appState.locale) {
   const mStr = localizeDigits(String(mins).padStart(2, "0"), locale);
   return `${hStr}:${mStr}`;
 }
+
 
 // ============================================================================
 // GOOGLE DEEPMIND REAL-TIME SECOND-PRECISION WAQT COUNTDOWN ENGINE (1Hz TICKER)
@@ -59,13 +65,16 @@ let activeOngoingWaqtState = {
   isProhibited: false
 };
 
+
 function formatLiveCountdownWithSeconds(remainingTotalSeconds, locale = appState.locale, includeSuffix = false) {
   const safeTotalSecs = Math.max(0, Math.floor(remainingTotalSeconds));
   const hrs = Math.floor(safeTotalSecs / 3600);
   const mins = Math.floor((safeTotalSecs % 3600) / 60);
   const secs = safeTotalSecs % 60;
 
+
   const pad2 = (n) => String(n).padStart(2, "0");
+
 
   if (locale === "bn") {
     const suffix = includeSuffix ? " বাকি" : "";
@@ -81,6 +90,7 @@ function formatLiveCountdownWithSeconds(remainingTotalSeconds, locale = appState
     return `${sStr}সে.${suffix}`;
   }
 
+
   if (locale === "ar") {
     const prefix = includeSuffix ? "متبقي " : "";
     const hStr = localizeDigits(hrs, "ar");
@@ -95,6 +105,7 @@ function formatLiveCountdownWithSeconds(remainingTotalSeconds, locale = appState
     return `${prefix}${sStr}ث`;
   }
 
+
   const suffixEn = includeSuffix ? " left" : "";
   if (hrs > 0) {
     return `${hrs}h ${pad2(mins)}m. ${pad2(secs)}s.${suffixEn}`;
@@ -105,33 +116,48 @@ function formatLiveCountdownWithSeconds(remainingTotalSeconds, locale = appState
   return `${pad2(secs)}s.${suffixEn}`;
 }
 
+
 function formatRemainingDurationText(remainingMins, locale = appState.locale, includeSuffix = false) {
   const totalSeconds = Math.max(0, Math.round(Number(remainingMins || 0) * 60));
   return formatLiveCountdownWithSeconds(totalSeconds, locale, includeSuffix);
 }
 
+
+function getSelectedLocationWallClockDate(now = new Date(), sched = null) {
+  const activeSched = sched || computeSeasonalPrayerSchedule(now);
+  const deviceTzHours = -now.getTimezoneOffset() / 60;
+  const locTzHours = (activeSched && activeSched.profile && typeof activeSched.profile.tzHours === "number")
+    ? activeSched.profile.tzHours
+    : deviceTzHours;
+  return new Date(now.getTime() + Math.round((locTzHours - deviceTzHours) * 3600000));
+}
+
 // High-precision 1-second live countdown algorithm for "ওয়াক্ত শেষ হতে বাকি:" (#live-waqt-remaining)
 function computeActiveOngoingWaqtTelemetry(now = new Date()) {
   const sched = computeSeasonalPrayerSchedule(now);
+  const locNow = getSelectedLocationWallClockDate(now, sched);
   const pWindows = sched.prohibitedWindows || {
     sunrise: { start: sched.sunrise, end: sched.sunrise + 15 },
     zawal: { start: sched.zawal, end: sched.dhuhr },
     sunset: { start: sched.sunset - 15, end: sched.sunset }
   };
   const lang = (appState && appState.locale) || "bn";
-  const middayMeta = resolveMiddayWaqtMeta(now, lang);
+  const middayMeta = resolveMiddayWaqtMeta(locNow, lang);
+
 
   const nowTotalSecs =
-    now.getHours() * 3600 +
-    now.getMinutes() * 60 +
-    now.getSeconds();
+    locNow.getHours() * 3600 +
+    locNow.getMinutes() * 60 +
+    locNow.getSeconds();
   const nowMins = nowTotalSecs / 60;
+
 
   let sceneKey = "isha";
   let winStartMins = sched.isha;
   let winEndMins = sched.fajr + 1440;
   let currentPosSecs = nowTotalSecs;
   let isProhibitedNow = false;
+
 
   if (nowMins >= sched.fajr && nowMins < pWindows.sunrise.start) {
     sceneKey = "fajr";
@@ -177,12 +203,14 @@ function computeActiveOngoingWaqtTelemetry(now = new Date()) {
     }
   }
 
+
   const winStartSecs = winStartMins * 60;
   const winEndSecs = winEndMins * 60;
   const totalDurationSecs = Math.max(1, winEndSecs - winStartSecs);
   const elapsedSecs = Math.max(0, Math.min(totalDurationSecs, currentPosSecs - winStartSecs));
   const remainingSecs = Math.max(0, winEndSecs - currentPosSecs);
   const pct = Math.max(4, Math.min(100, Math.round((elapsedSecs / totalDurationSecs) * 100)));
+
 
   return {
     sceneKey,
@@ -197,6 +225,7 @@ function computeActiveOngoingWaqtTelemetry(now = new Date()) {
   };
 }
 
+
 // Lightweight 1-Second DOM Ticker for Ongoing Prayers ("ওয়াক্ত শেষ হতে বাকি:")
 function tickOngoingPrayerLiveCountdown() {
   const now = new Date();
@@ -209,7 +238,9 @@ function tickOngoingPrayerLiveCountdown() {
     return;
   }
 
+
   const telemetry = computeActiveOngoingWaqtTelemetry(now);
+
 
   // If the prayer Waqt boundary just transitioned (e.g., Dhuhr -> Asr), trigger full card & strip re-render immediately
   if (
@@ -227,10 +258,12 @@ function tickOngoingPrayerLiveCountdown() {
     return;
   }
 
+
   activeOngoingWaqtState.sceneKey = telemetry.sceneKey;
   activeOngoingWaqtState.winStartMins = telemetry.winStartMins;
   activeOngoingWaqtState.winEndMins = telemetry.winEndMins;
   activeOngoingWaqtState.isProhibited = telemetry.isProhibitedNow;
+
 
   // Update the live countdown text in-place without re-creating the SVG card
   const remEl = document.getElementById("live-waqt-remaining");
@@ -243,10 +276,21 @@ function tickOngoingPrayerLiveCountdown() {
     }
   }
 
+
   const fillEl = document.getElementById("live-waqt-fill");
   if (fillEl) {
     fillEl.style.width = `${telemetry.pct}%`;
   }
+
+
+  if (
+    typeof syncNativeAndroidHomeWidgets === "function" &&
+    window.AndroidDownloader &&
+    typeof window.AndroidDownloader.updateNativePrayerWidget === "function"
+  ) {
+    syncNativeAndroidHomeWidgets(now);
+  }
+
 
   // Also keep any open 5-Waqt popup countdown ticking live every second
   if (typeof activeSelectedWaqtPopupId === "string" && activeSelectedWaqtPopupId) {
@@ -264,6 +308,7 @@ function tickOngoingPrayerLiveCountdown() {
     }
   }
 }
+
 
 function getFardWaqtSvgIcon(waqtId) {
   switch (waqtId) {
@@ -324,6 +369,7 @@ function getFardWaqtSvgIcon(waqtId) {
   }
 }
 
+
 // ============================================================================
 // V11.2 GOOGLE DEEPMIND UNOBSTRUCTED MASJID AN-NABAWI ARCHITECTURAL & CELESTIAL
 // VECTOR ENGINE + ONGOING PRAYER UI
@@ -369,6 +415,7 @@ function getJumuahMandalaPatternSvg() {
     </g>
   `;
 }
+
 
 function getSymmetricNabawiCardSvg(sceneKey) {
   const configs = {
@@ -535,13 +582,16 @@ function getSymmetricNabawiCardSvg(sceneKey) {
           <ellipse cx="200" cy="172" rx="118" ry="76" fill="url(#s24IshaMosqueWhiteMist)" />
           <ellipse cx="200" cy="194" rx="86" ry="52" fill="url(#s24IshaMosqueInnerWhite)" />
 
+
           <!-- 2. Distant Optical Lunar Halo Around the Shrunk High-Altitude Crescent Moon -->
           <circle cx="198" cy="68" r="36" fill="url(#s24LunarAtmosphericHalo)" />
           <!-- Subtle Earthshine on the Dark Limb of the Moon for Realistic 3D Astronomical Depth -->
           <circle cx="198" cy="68" r="14.5" fill="#93c5fd" opacity="0.06" />
 
+
           <!-- 3. Shrunk, Distant, Razor-Sharp Astronomical Crescent Moon (Moved Higher & Smaller for a Crisp, Professional Look) -->
           <path d="M 197.5 52.5 A 15.5 15.5 0 1 0 212.2 73.2 A 13.2 13.2 0 1 1 197.5 52.5 Z" fill="url(#s24RealisticCrescentGrad)" filter="url(#s24MoonCrispGlow)" />
+
 
           <!-- 4. Refined Multi-Depth Twinkling Starfield (Crisp Pinpoint Stars + Delicate 4-Point Celestial Glints) -->
           <circle cx="152" cy="57" r="1.45" fill="#fef9c3" opacity="0.92" />
@@ -567,6 +617,7 @@ function getSymmetricNabawiCardSvg(sceneKey) {
         <ellipse cx="200" cy="242" rx="112" ry="30" fill="url(#s24IshaMosqueInnerWhite)" opacity="0.75" />
       `
     },
+
 
     prohibited_sunrise: {
       bgTop: "#ffe4e6",
@@ -616,7 +667,9 @@ function getSymmetricNabawiCardSvg(sceneKey) {
     }
   };
 
+
   const c = configs[sceneKey] || configs.dhuhr;
+
 
   const renderMinaret = (cx) => `
     <g filter="url(#s24ArchShadow)">
@@ -651,6 +704,7 @@ function getSymmetricNabawiCardSvg(sceneKey) {
     </g>
   `;
 
+
   return `
     <svg class="s24-sym-nabawi-svg" viewBox="0 0 400 375" preserveAspectRatio="xMidYMin slice" xmlns="http://www.w3.org/2000/svg">
       <defs>
@@ -659,6 +713,7 @@ function getSymmetricNabawiCardSvg(sceneKey) {
           <stop offset="52%" stop-color="${c.bgMid}" />
           <stop offset="100%" stop-color="${c.bgBottom}" />
         </linearGradient>
+
 
         <!-- Realistic Isha Crescent Moon Gradient & Crisp Optical Glow -->
         <linearGradient id="s24RealisticCrescentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -675,6 +730,7 @@ function getSymmetricNabawiCardSvg(sceneKey) {
         <filter id="s24MoonCrispGlow" x="-40%" y="-40%" width="180%" height="180%">
           <feDropShadow dx="0" dy="0" stdDeviation="2.2" flood-color="#fef08a" flood-opacity="0.72" />
         </filter>
+
 
         <!-- White Background Mist Effect at Center of Mosque Area Below Moon (Isha & All Scenes) -->
         <radialGradient id="s24IshaMosqueWhiteMist" cx="50%" cy="48%" r="54%">
@@ -697,6 +753,7 @@ function getSymmetricNabawiCardSvg(sceneKey) {
           <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35" />
           <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
         </radialGradient>
+
 
         <!-- Photorealistic Solar Gradients & Soft Atmospheric Filters (Fajr, Duha, Dhuhr, Asr, Maghrib) -->
         <radialGradient id="s24SunBloomWarm" cx="50%" cy="50%" r="50%">
@@ -755,6 +812,7 @@ function getSymmetricNabawiCardSvg(sceneKey) {
           <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#091526" flood-opacity="0.18" />
         </filter>
 
+
         <radialGradient id="s24DomeUnderGlow" cx="50%" cy="20%" r="60%">
           <stop offset="0%" stop-color="#15803d" stop-opacity="0.34" />
           <stop offset="100%" stop-color="#15803d" stop-opacity="0" />
@@ -769,18 +827,23 @@ function getSymmetricNabawiCardSvg(sceneKey) {
         </linearGradient>
       </defs>
 
+
       <!-- 1. Full Card Sky Backdrop -->
       <rect width="400" height="375" fill="url(#s24SymSky_${sceneKey})" />
+
 
       <!-- 2. Celestial & Architectural Backdrop (Sun / Moon / Jumu'ah Mosque Mihrab / Asr Cloud) -->
       ${c.celestial}
 
+
       <!-- 3. Scene Pre-Minaret Horizon or Courtyard Wall Layer -->
       ${c.preMinaretLayer || ""}
+
 
       <!-- 4. Twin Symmetrical Masjid an-Nabawi Minarets (Left cx=84, Right cx=316) -->
       ${renderMinaret(84)}
       ${renderMinaret(316)}
+
 
       <!-- 5. Iconic Central Masjid an-Nabawi Green Dome (Qubbat al-Khadra — 100% Unobstructed at y=114..229) -->
       <g filter="url(#s24ArchShadow)">
@@ -813,11 +876,13 @@ function getSymmetricNabawiCardSvg(sceneKey) {
         }
       </g>
 
+
       <!-- 6. Post-Dome Underglow or Jumu'ah Horizon Stripe -->
       ${c.postDomeLayer || ""}
     </svg>
   `;
 }
+
 
 function getInlineSparklesSvg() {
   return `<svg class="s24-inline-meta-svg" viewBox="0 0 24 24" width="17" height="17" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -826,6 +891,7 @@ function getInlineSparklesSvg() {
     <circle cx="19" cy="18" r="1.3" fill="#f59e0b" />
   </svg>`;
 }
+
 
 function getInlineStopwatchSvg(isDanger = false, sceneKey = "") {
   const isIsha = sceneKey === "isha" && !isDanger;
@@ -841,13 +907,16 @@ function getInlineStopwatchSvg(isDanger = false, sceneKey = "") {
   </svg>`;
 }
 
+
 function renderFiveWaqtStrip(now = new Date()) {
   const gridEl = document.getElementById("five-waqt-grid");
   if (!gridEl) return;
   const sched = computeSeasonalPrayerSchedule(now);
-  const nowMins = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  const locNow = getSelectedLocationWallClockDate(now, sched);
+  const nowMins = locNow.getHours() * 60 + locNow.getMinutes() + locNow.getSeconds() / 60;
   const lang = appState.locale || "bn";
-  const middayMeta = resolveMiddayWaqtMeta(now, lang);
+  const middayMeta = resolveMiddayWaqtMeta(locNow, lang);
+
 
   // Sync the Fard Schedule Card Heading ("ফরজ নামাজের সময়সূচী")
   const fardHeadingEl = document.getElementById("fard-schedule-heading");
@@ -860,12 +929,14 @@ function renderFiveWaqtStrip(now = new Date()) {
         : "ফরজ নামাজের সময়সূচী";
   }
 
+
   // Authentic 3 Prohibited Salah Windows (Sahih Muslim 831) synchronized with Live Waqt Card:
   const pWindows = sched.prohibitedWindows || {
     sunrise: { start: sched.sunrise, end: sched.sunrise + 15 },
     zawal: { start: sched.zawal, end: sched.dhuhr },
     sunset: { start: sched.sunset - 15, end: sched.sunset }
   };
+
 
   // Authentic Waqt Start & End Boundaries for the 5 Fard Prayers:
   const waqts = [
@@ -921,6 +992,7 @@ function renderFiveWaqtStrip(now = new Date()) {
     }
   ];
 
+
   // ==========================================================================
   // MASJID AN-NABAWI ONGOING WAQT DASHBOARD CARD (UNOBSTRUCTED DOME & 3 TIME PILLS)
   // - No Tahajjud sub-card inside ongoing prayers
@@ -944,8 +1016,10 @@ function renderFiveWaqtStrip(now = new Date()) {
         : "Prime Window (Awwal Waqt):";
     let primeValueHtml = "";
 
+
     const startLbl = lang === "bn" ? "শুরু (START)" : lang === "ar" ? "بداية الوقت" : "STARTS AT";
     const endLbl = lang === "bn" ? "শেষ (END)" : lang === "ar" ? "نهاية الوقت" : "ENDS AT";
+
 
     if (nowMins >= sched.fajr && nowMins < pWindows.sunrise.start) {
       // 1. Fajr Fard Waqt
@@ -959,9 +1033,11 @@ function renderFiveWaqtStrip(now = new Date()) {
       winStart = sched.fajr;
       winEnd = pWindows.sunrise.start;
 
+
       const fajrStartClock = formatShortWaqtClock(sched.fajr, lang);
       const fajrPrimeEnd = Math.min(pWindows.sunrise.start - 5, sched.fajr + 38);
       const fajrPrimeClock = formatShortWaqtClock(fajrPrimeEnd, lang);
+
 
       primeValueHtml = `${fajrStartClock} – ${fajrPrimeClock}`;
     } else if (nowMins >= pWindows.sunrise.start && nowMins < pWindows.sunrise.end) {
@@ -982,6 +1058,7 @@ function renderFiveWaqtStrip(now = new Date()) {
       winEnd = pWindows.sunrise.end;
       isProhibitedNow = true;
       exactEndDisplay = true;
+
 
       const ishraqStartClock = formatShortWaqtClock(pWindows.sunrise.end, lang);
       primeLabelText =
@@ -1013,9 +1090,11 @@ function renderFiveWaqtStrip(now = new Date()) {
       winStart = pWindows.sunrise.end;
       winEnd = pWindows.zawal.start;
 
+
       const ishraqStartClock = formatShortWaqtClock(pWindows.sunrise.end, lang);
       const ishraqPrimeEnd = Math.min(pWindows.zawal.start - 15, pWindows.sunrise.end + 45);
       const ishraqPrimeClock = formatShortWaqtClock(ishraqPrimeEnd, lang);
+
 
       primeValueHtml = `${ishraqStartClock} – ${ishraqPrimeClock}`;
     } else if (nowMins >= pWindows.zawal.start && nowMins < pWindows.zawal.end) {
@@ -1036,6 +1115,7 @@ function renderFiveWaqtStrip(now = new Date()) {
       winEnd = pWindows.zawal.end;
       isProhibitedNow = true;
       exactEndDisplay = true;
+
 
       const dhuhrStartClock = formatShortWaqtClock(pWindows.zawal.end, lang);
       primeLabelText =
@@ -1067,9 +1147,11 @@ function renderFiveWaqtStrip(now = new Date()) {
       winStart = pWindows.zawal.end;
       winEnd = sched.asr;
 
+
       const dhuhrStartClock = formatShortWaqtClock(pWindows.zawal.end, lang);
       const dhuhrPrimeEnd = Math.min(sched.asr - 15, pWindows.zawal.end + 50);
       const dhuhrPrimeClock = formatShortWaqtClock(dhuhrPrimeEnd, lang);
+
 
       primeValueHtml = `${dhuhrStartClock} – ${dhuhrPrimeClock}`;
     } else if (nowMins >= sched.asr && nowMins < pWindows.sunset.start) {
@@ -1084,9 +1166,11 @@ function renderFiveWaqtStrip(now = new Date()) {
       winStart = sched.asr;
       winEnd = pWindows.sunset.start;
 
+
       const asrStartClock = formatShortWaqtClock(sched.asr, lang);
       const asrPrimeEnd = Math.max(sched.asr + 30, pWindows.sunset.start - 25);
       const asrPrimeClock = formatShortWaqtClock(asrPrimeEnd, lang);
+
 
       primeValueHtml = `${asrStartClock} – ${asrPrimeClock}`;
     } else if (nowMins >= pWindows.sunset.start && nowMins < sched.maghrib) {
@@ -1107,6 +1191,7 @@ function renderFiveWaqtStrip(now = new Date()) {
       winEnd = sched.maghrib;
       isProhibitedNow = true;
       exactEndDisplay = true;
+
 
       const maghribStartClock = formatShortWaqtClock(sched.maghrib, lang);
       primeLabelText =
@@ -1133,9 +1218,11 @@ function renderFiveWaqtStrip(now = new Date()) {
       winStart = sched.maghrib;
       winEnd = sched.isha;
 
+
       const maghribStartClock = formatShortWaqtClock(sched.maghrib, lang);
       const maghribPrimeEnd = Math.min(sched.isha - 5, sched.maghrib + 25);
       const maghribPrimeClock = formatShortWaqtClock(maghribPrimeEnd, lang);
+
 
       primeValueHtml = `${maghribStartClock} – ${maghribPrimeClock}`;
     } else {
@@ -1144,9 +1231,11 @@ function renderFiveWaqtStrip(now = new Date()) {
       winEnd = sched.fajr + 1440;
       currentPos = nowMins < sched.fajr ? nowMins + 1440 : nowMins;
 
+
       const firstThirdEndMinusOne = (sched.firstThirdEnd - 1 + 1440) % 1440;
       const ishaStartClock = formatShortWaqtClock(sched.isha, lang);
       const firstThirdClock = formatShortWaqtClock(firstThirdEndMinusOne, lang);
+
 
       activeWaqtTitle = lang === "bn" ? "ইশা" : lang === "ar" ? "العشاء" : "Isha";
       activeSubLabel =
@@ -1156,17 +1245,21 @@ function renderFiveWaqtStrip(now = new Date()) {
           ? "يمتد إلى قبيل الفجر"
           : "Valid until before Fajr";
 
+
       primeValueHtml = `${ishaStartClock} – ${firstThirdClock}`;
     }
+
 
     const totalDuration = Math.max(1, winEnd - winStart);
     const elapsed = Math.max(0, Math.min(totalDuration, currentPos - winStart));
     const remaining = Math.max(0, winEnd - currentPos);
     const pct = Math.max(4, Math.min(100, Math.round((elapsed / totalDuration) * 100)));
 
+
     const displayEndMins = exactEndDisplay
       ? winEnd % 1440
       : (winEnd - 1 + 1440) % 1440;
+
 
     const startShortStr = formatShortWaqtClock(winStart, lang);
     const endShortStr = formatShortWaqtClock(displayEndMins, lang);
@@ -1177,6 +1270,7 @@ function renderFiveWaqtStrip(now = new Date()) {
       endFullStr = endFullStr.replace("বিকেল", "বিকাল");
     }
     const remainingTextStr = formatRemainingDurationText(remaining, lang);
+
 
     const statusBadgePlain = isProhibitedNow
       ? lang === "ar"
@@ -1190,6 +1284,7 @@ function renderFiveWaqtStrip(now = new Date()) {
       ? "Active Waqt"
       : "চলমান ওয়াক্ত";
 
+
     const countdownRowLabelText = isProhibitedNow
       ? lang === "bn"
         ? "নিষিদ্ধ সময় বাকি:"
@@ -1202,7 +1297,9 @@ function renderFiveWaqtStrip(now = new Date()) {
       ? "المتبقي لانتهاء الوقت:"
       : "Waqt Ends In:";
 
+
     boxEl.classList.toggle("waqt-prohibited-active", isProhibitedNow);
+
 
     let waqtSceneKey = "isha";
     if (nowMins >= sched.fajr && nowMins < pWindows.sunrise.start) {
@@ -1223,6 +1320,7 @@ function renderFiveWaqtStrip(now = new Date()) {
       waqtSceneKey = "maghrib";
     }
 
+
     activeOngoingWaqtState = {
       sceneKey: waqtSceneKey,
       winStartMins: winStart,
@@ -1235,12 +1333,14 @@ function renderFiveWaqtStrip(now = new Date()) {
       ? `${localizeDigits(fardNumMap[waqtSceneKey], lang)}. `
       : "";
 
+
     boxEl.innerHTML = `
       <div class="s24-nabawi-scenic-card scene-${waqtSceneKey}">
         <!-- Full-Bleed Symmetrical Masjid an-Nabawi SVG Background -->
         <div class="s24-nabawi-scenic-bg" aria-hidden="true">
           ${getSymmetricNabawiCardSvg(waqtSceneKey)}
         </div>
+
 
         <!-- Foreground UI Layers Inside the SVG Scene -->
         <div class="s24-nabawi-scenic-content">
@@ -1250,6 +1350,7 @@ function renderFiveWaqtStrip(now = new Date()) {
               <h4 id="live-waqt-title">${numPrefix}${activeWaqtTitle}</h4>
               <small>${activeSubLabel}</small>
             </div>
+
 
             <div class="s24-nabawi-status-block">
               <span id="live-waqt-range" style="display:none;">${startShortStr} - ${endShortStr}</span>
@@ -1262,8 +1363,10 @@ function renderFiveWaqtStrip(now = new Date()) {
             </div>
           </div>
 
+
           <!-- Dedicated Unobstructed Architectural Stage for Sun/Moon, Twin Minarets & Full Green Dome -->
           <div class="s24-nabawi-dome-clearance"></div>
+
 
           <!-- 3 Time-Based Pills Positioned Below the Green Dome & Minaret Windows -->
           <div class="s24-nabawi-bottom-stack">
@@ -1278,6 +1381,7 @@ function renderFiveWaqtStrip(now = new Date()) {
                 <strong class="waqt-popup-time-val">${endFullStr}</strong>
               </div>
             </div>
+
 
             <div class="waqt-popup-meta-rows ongoing-static-meta-rows s24-nabawi-glass-rows">
               <div class="waqt-popup-meta-item single-line-meta-row s24-prime-inline-row">
@@ -1299,6 +1403,7 @@ function renderFiveWaqtStrip(now = new Date()) {
     `;
   }
 
+
   // ==========================================================================
   // 5 ফরজ নামাজের সময়সূচী — VERTICAL LIST UI
   // ==========================================================================
@@ -1309,11 +1414,12 @@ function renderFiveWaqtStrip(now = new Date()) {
         w.id === "isha"
           ? nowMins >= w.start || nowMins < sched.fajr
           : nowMins >= w.start && nowMins < effectiveEnd;
-      const isPassed = w.id !== "isha" && nowMins >= effectiveEnd && nowMins >= sched.fajr;
+      const isPassed = w.id !== "isha" && nowMins >= effectiveEnd;
       const isPopupSelected =
         typeof activeSelectedWaqtPopupId === "string" && activeSelectedWaqtPopupId === w.id;
       const startTimeStr = formatShortWaqtClock(w.start, lang);
       const endTimeStr = formatShortWaqtClock(w.displayEnd, lang);
+
 
       return `
         <div class="waqt-pill-card fard-waqt-row-item fard-waqt-vertical-card m3-interactive-waqt-pill ${isActive ? "waqt-active" : ""} ${isPassed ? "waqt-passed" : ""} ${isPopupSelected ? "waqt-popup-selected" : ""}" data-waqt-id="${w.id}" data-waqt-phase="${w.phase}" aria-expanded="${isPopupSelected ? "true" : "false"}" title="${w.name}">
@@ -1330,20 +1436,201 @@ function renderFiveWaqtStrip(now = new Date()) {
     })
     .join("");
 
+
   if (typeof syncOpenWaqtPopupIfVisible === "function") {
     syncOpenWaqtPopupIfVisible(now);
   }
+  if (typeof syncNativeAndroidHomeWidgets === "function") {
+    syncNativeAndroidHomeWidgets(now);
+  }
 }
+
+
+// ============================================================================
+// NATIVE ANDROID HOME-SCREEN APPWIDGET REAL-TIME TELEMETRY SYNC ENGINE
+// Pushes exact Hijri (Maghrib rollover + crossed-out prev day), Bangla Ponjika,
+// Gregorian date, Sunrise/Sunset, 5 Fard Waqt intervals, Active Waqt & live
+// countdown boundaries to Android AppWidgetProvider (both Sideload & Play Store)
+// ============================================================================
+function syncNativeAndroidHomeWidgets(now = new Date()) {
+  try {
+    const bridge = window.AndroidDownloader;
+    if (!bridge || typeof bridge.updateNativePrayerWidget !== "function") return;
+
+
+    const sched = computeSeasonalPrayerSchedule(now);
+    const pWindows = sched.prohibitedWindows || {
+      sunrise: { start: sched.sunrise, end: sched.sunrise + 15 },
+      zawal: { start: sched.zawal, end: sched.dhuhr },
+      sunset: { start: sched.sunset - 15, end: sched.sunset }
+    };
+    const lang = (appState && appState.locale) || "bn";
+    const deviceTzHours = -now.getTimezoneOffset() / 60;
+    const locTzHours = (sched.profile && typeof sched.profile.tzHours === "number")
+      ? sched.profile.tzHours
+      : deviceTzHours;
+    const locNow = new Date(now.getTime() + Math.round((locTzHours - deviceTzHours) * 3600000));
+
+    const middayMeta = resolveMiddayWaqtMeta(locNow, lang);
+    const hijri = getMoonBasedHijriDetails(locNow, lang);
+    const bangla = getBanglaPonjikaDetails(locNow, lang);
+
+
+    const gregMonthsMap = {
+      bn: ["জানুয়ারি","ফেব্রুয়ারি","মার্চ","এপ্রিল","মে","জুন","জুলাই","আগস্ট","সেপ্টেম্বর","অক্টোবর","নভেম্বর","ডিসেম্বর"],
+      ar: ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"],
+      en: ["January","February","March","April","May","June","July","August","September","October","November","December"]
+    };
+    const gDayLocalized = localizeDigits(String(locNow.getDate()).padStart(2, "0"), lang);
+    const gMonthLocalized = (gregMonthsMap[lang] || gregMonthsMap.bn)[locNow.getMonth()] || "";
+    const gYearLocalized = localizeDigits(String(locNow.getFullYear()), lang);
+    const gregFull = `${gDayLocalized} ${gMonthLocalized} ${gYearLocalized}`;
+
+
+    // Extract clean Hijri parts for the bold top "২২ / ২৩" & "জুমাদাল আখিরাহ ১৪৪৮ হিজরি" lines
+    const isBd = sched.profile && sched.profile.regionCode === "BD";
+    const offsetDays = isBd ? -1 : 0;
+    const nowMins = locNow.getHours() * 60 + locNow.getMinutes() + locNow.getSeconds() / 60;
+    const isAfterMaghrib = nowMins >= sched.sunset;
+    const dayDate = new Date(locNow.getFullYear(), locNow.getMonth(), locNow.getDate() + offsetDays);
+    const nextDate = new Date(locNow.getFullYear(), locNow.getMonth(), locNow.getDate() + offsetDays + 1);
+    const hDay1 = extractRawHijriParts(dayDate);
+    const hDay2 = extractRawHijriParts(nextDate);
+
+
+    const hijriDayPrimary = localizeDigits(hDay1.hDay, lang);
+    const hijriDaySecondary = localizeDigits(hDay2.hDay, lang);
+
+
+    const hijriMonthsMap = {
+      bn: ["মুহাররম","সফর","রবিউল আউয়াল","রবিউস সানি","জুমাদাল উলা","জুমাদাল আখিরাহ","রজব","শাবান","রমজান","শাওয়াল","জিলকদ","জিলহজ"],
+      ar: ["محرم","صفر","ربيع الأول","ربيع الآخر","جمادى الأولى","جمادى الآخرة","رجب","شعبان","رمضان","شوال","ذو القعدة","ذو الحجة"],
+      en: ["Muharram","Safar","Rabi' al-Awwal","Rabi' al-Thani","Jumada al-Ula","Jumada al-Akhirah","Rajab","Sha'ban","Ramadan","Shawwal","Dhu al-Qi'dah","Dhu al-Hijjah"]
+    };
+    const activeH = isAfterMaghrib ? hDay2 : hDay1;
+    const mName = (hijriMonthsMap[lang] || hijriMonthsMap.bn)[activeH.hMonth - 1] || "";
+    const hYearStr = localizeDigits(activeH.hYear, lang);
+    const hijriMonthYearLine =
+      lang === "ar"
+        ? `${mName} ${hYearStr} هـ`
+        : lang === "en"
+        ? `${mName} ${hYearStr} AH`
+        : `${mName} ${hYearStr} হিজরি`;
+
+
+    const savedLoc = typeof getSavedGlobalOrBdLocation === "function" ? getSavedGlobalOrBdLocation() : null;
+    const locLabel = typeof getActiveLocationShortLabel === "function" ? getActiveLocationShortLabel() : (lang === "en" ? "Dhaka" : "ঢাকা");
+
+
+    const fajrRange = `${formatShortWaqtClock(sched.fajr, lang)}-${formatShortWaqtClock((pWindows.sunrise.start - 1 + 1440) % 1440, lang)}`;
+    const dhuhrRange = `${formatShortWaqtClock(sched.dhuhr, lang)}-${formatShortWaqtClock((sched.asr - 1 + 1440) % 1440, lang)}`;
+    const asrRange = `${formatShortWaqtClock(sched.asr, lang)}-${formatShortWaqtClock((pWindows.sunset.start - 1 + 1440) % 1440, lang)}`;
+    const maghribRange = `${formatShortWaqtClock(sched.maghrib, lang)}-${formatShortWaqtClock((sched.isha - 1 + 1440) % 1440, lang)}`;
+    const ishaRange = `${formatShortWaqtClock(sched.isha, lang)}-${formatShortWaqtClock((sched.fajr - 1 + 1440) % 1440, lang)}`;
+
+
+    const duhaStart = pWindows.sunrise.end;
+    const duhaEnd = pWindows.zawal.start;
+    const duhaRange = `${formatShortWaqtClock(duhaStart, lang)}-${formatShortWaqtClock(duhaEnd, lang)}`;
+
+
+    const telemetry = computeActiveOngoingWaqtTelemetry(now);
+    const themeMode = document.documentElement.getAttribute("data-theme") || "light";
+    const nowEpochMs = now.getTime();
+    const activeEndEpochMs = nowEpochMs + telemetry.remainingSecs * 1000;
+    const activeStartEpochMs = nowEpochMs - telemetry.elapsedSecs * 1000;
+    const appLocalDateKey = getLocalDateKey(now);
+
+
+    const widgetPayload = {
+      locale: lang,
+      theme: themeMode,
+      locationName: locLabel,
+      appLocalDateKey,
+      lat: sched.profile ? sched.profile.lat : 23.8103,
+      lon: sched.profile ? sched.profile.lon : 90.4125,
+      tzHours: sched.profile ? sched.profile.tzHours : 6.0,
+      fajrAngle: sched.profile ? sched.profile.fajrAngle : 18.0,
+      ishaAngle: sched.profile ? sched.profile.ishaAngle : 18.0,
+      ishaFixedMins: sched.profile ? sched.profile.ishaFixedMins : 0,
+      asrShadowFactor: sched.profile ? sched.profile.asrShadowFactor : 2,
+      regionCode: sched.profile ? sched.profile.regionCode : "BD",
+      hijriDayPrimary,
+      hijriDaySecondary,
+      isAfterMaghrib,
+      hijriMonthYearLine,
+      banglaLine: bangla.fullSubline,
+      gregorianLine: gregFull,
+      sunriseLabel: lang === "ar" ? "الشروق" : lang === "en" ? "Sunrise" : "সূর্যোদয়",
+      sunsetLabel: lang === "ar" ? "الغروب" : lang === "en" ? "Sunset" : "সূর্যাস্ত",
+      sunriseClock: formatShortWaqtClock(sched.sunrise, lang),
+      sunsetClock: formatShortWaqtClock(sched.sunset, lang),
+      fajrName: t("waqt_fajr"),
+      dhuhrName: middayMeta.pillName,
+      asrName: t("waqt_asr"),
+      maghribName: t("waqt_maghrib"),
+      ishaName: t("waqt_isha"),
+      fajrRange,
+      dhuhrRange,
+      asrRange,
+      maghribRange,
+      ishaRange,
+      duhaTitle: lang === "ar" ? `الضحى ${duhaRange}` : lang === "en" ? `Chasht / Duha ${duhaRange}` : `চাশত ${duhaRange}`,
+      activeSceneKey: telemetry.sceneKey,
+      activeEndEpochMs,
+      activeStartEpochMs,
+      winStartMins: telemetry.winStartMins,
+      winEndMins: telemetry.winEndMins,
+      remainingSecs: telemetry.remainingSecs,
+      elapsedSecs: telemetry.elapsedSecs,
+      progressPct: telemetry.pct,
+      formattedRemaining: telemetry.formattedRemaining,
+      fajrMins: sched.fajr,
+      sunriseMins: sched.sunrise,
+      zawalMins: sched.zawal,
+      dhuhrMins: sched.dhuhr,
+      asrMins: sched.asr,
+      sunsetMins: sched.sunset,
+      maghribMins: sched.maghrib,
+      ishaMins: sched.isha,
+      firstThirdEndMins: sched.firstThirdEnd,
+      duhaPillText: lang === "ar" ? `الضحى ${duhaRange}` : lang === "en" ? `Duha ${duhaRange}` : `চাশত ${duhaRange}`,
+      sunriseFull: `${lang === "ar" ? "الشروق " : lang === "en" ? "Sunrise " : "সূর্যোদয় "}${formatShortWaqtClock(sched.sunrise, lang)}`,
+      sunsetFull: `${lang === "ar" ? "الغروب " : lang === "en" ? "Sunset " : "সূর্যাস্ত "}${formatShortWaqtClock(sched.sunset, lang)}`,
+      arabicDayInBangla: hijri.cardHeadlineHtml ? hijri.cardHeadlineHtml.replace(/<[^>]+>/g, "") : "",
+      fullHijriDateLine: `${isAfterMaghrib ? hijriDaySecondary : hijriDayPrimary} ${hijriMonthYearLine}`,
+      updatedAtEpochMs: nowEpochMs
+    };
+
+
+    bridge.updateNativePrayerWidget(JSON.stringify(widgetPayload));
+  } catch (_) {}
+}
+
+
+if (typeof document !== "undefined" && !window.__s24WidgetVisibilitySyncBound) {
+  window.__s24WidgetVisibilitySyncBound = true;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && typeof syncNativeAndroidHomeWidgets === "function") {
+      syncNativeAndroidHomeWidgets(new Date());
+    }
+  });
+}
+
+
+
 
 function renderDuas() {
   const container = document.getElementById("duas-list-container");
   if (!container) return;
   container.innerHTML = "";
 
+
   const lang = appState.locale || "bn";
   const todayKey = getTodayKey();
-  const completedDuas = (appState.duaCompletionsByDate && appState.duaCompletionsByDate[todayKey]) || [];
   const now = new Date();
+  const sessionInfo = getActiveAdhkarSessionInfo(now);
+
 
   SUNNAH_24_DUAS.forEach((dua) => {
     const title = lang === "bn" ? dua.title_bn : lang === "ar" ? dua.title_ar : dua.title_en;
@@ -1352,13 +1639,22 @@ function renderDuas() {
     const meaning = lang === "bn" ? dua.meaning_bn : lang === "ar" ? dua.meaning_ar : dua.meaning_en;
     const virtue = lang === "bn" ? dua.virtue_bn : lang === "ar" ? dua.virtue_ar : dua.virtue_en;
 
-    const isDone = completedDuas.includes(dua.id);
+
+    const isDone = isDuaCompletedInCurrentSession(dua, now, todayKey);
     const winState = evaluateDuaTimeWindow(dua, now);
     const isLocked = !winState.canTick && !isDone;
+    const isEveningSession = sessionInfo.session === "evening" && DUAL_SESSION_DUA_IDS.has(dua.id);
+
 
     let btnLabel = "";
     if (isDone) {
-      btnLabel = lang === "ar" ? "✓ تم الذكر اليوم" : lang === "en" ? "✓ Recited Today" : "✓ আজ পাঠ সম্পন্ন";
+      if (isEveningSession) {
+        btnLabel = lang === "ar" ? "✓ تم الذكر مساءً" : lang === "en" ? "✓ Recited (Evening)" : "✓ সন্ধ্যার পাঠ সম্পন্ন";
+      } else if (sessionInfo.session === "morning" && DUAL_SESSION_DUA_IDS.has(dua.id)) {
+        btnLabel = lang === "ar" ? "✓ تم الذكر صباحاً" : lang === "en" ? "✓ Recited (Morning)" : "✓ সকালের পাঠ সম্পন্ন";
+      } else {
+        btnLabel = lang === "ar" ? "✓ تم الذكر اليوم" : lang === "en" ? "✓ Recited Today" : "✓ আজ পাঠ সম্পন্ন";
+      }
     } else if (winState.status === "expired") {
       btnLabel = lang === "ar" ? "🔒 انتهى الوقت" : lang === "en" ? "🔒 Window Expired" : "🔒 সময় সমাপ্ত";
     } else if (winState.status === "upcoming") {
@@ -1366,6 +1662,7 @@ function renderDuas() {
     } else {
       btnLabel = lang === "ar" ? "📿 تحديد كمقروء" : lang === "en" ? "📿 Mark Recited" : "📿 পাঠ সম্পন্ন করুন";
     }
+
 
     const card = document.createElement("div");
     card.className = `dua-card ${isDone ? "completed" : ""} ${isLocked ? "time-locked" : ""}`;
@@ -1394,8 +1691,8 @@ function renderDuas() {
     container.appendChild(card);
   });
 
-  const totalDuas = SUNNAH_24_DUAS.length;
-  const doneDuasCount = completedDuas.length;
+
+  const { done: doneDuasCount, total: totalDuas } = getActiveSessionDuasStats(now, todayKey);
   const duaPct = totalDuas > 0 ? Math.round((doneDuasCount / totalDuas) * 100) : 0;
   updateSvgCircleProgress("dua-progress-ring-circle", duaPct, DUA_RING_CIRCUMFERENCE);
   const duaLabelEl = document.getElementById("dua-progress-text");
@@ -1405,23 +1702,28 @@ function renderDuas() {
   if (typeof syncMasterSectionsLiveProgress === 'function') syncMasterSectionsLiveProgress();
 }
 
+
 function applyLanguageToDOM() {
   const langConfig = I18N_DICTIONARIES[appState.locale] || I18N_DICTIONARIES.bn;
   document.documentElement.lang = appState.locale;
   document.documentElement.dir = langConfig.dir;
 
+
   const switcher = document.getElementById("lang-switcher");
   if (switcher) switcher.value = appState.locale;
+
 
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.getAttribute("data-i18n");
     el.textContent = t(key);
   });
 
+
   document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
     const key = el.getAttribute("data-i18n-placeholder");
     el.setAttribute("placeholder", t(key));
   });
+
 
   renderTasbihOptions();
   renderDuas();
@@ -1435,25 +1737,31 @@ function applyLanguageToDOM() {
   updateIntegrityUI(true);
 }
 
+
 function renderHeaderDatesAndPhase() {
   const now = new Date();
+  const sched = computeSeasonalPrayerSchedule(now);
+  const locNow = getSelectedLocationWallClockDate(now, sched);
   const localeTag = (I18N_DICTIONARIES[appState.locale] || I18N_DICTIONARIES.bn).localeTag;
 
-  const gregFull = now.toLocaleDateString(localeTag, {
+
+  const gregFull = locNow.toLocaleDateString(localeTag, {
     day: "numeric",
     month: "long",
     year: "numeric"
   }).replace(/\s+/g, "\u00A0");
 
-  const hijriDetails = getMoonBasedHijriDetails(now, appState.locale);
-  const banglaDetails = getBanglaPonjikaDetails(now, appState.locale);
-  const sched = computeSeasonalPrayerSchedule(now);
+
+  const hijriDetails = getMoonBasedHijriDetails(locNow, appState.locale);
+  const banglaDetails = getBanglaPonjikaDetails(locNow, appState.locale);
+
 
   // If legacy #current-date-display exists, keep it empty/hidden since date is now in the 2nd-top Date Card
   const headerDateEl = document.getElementById("current-date-display");
   if (headerDateEl) {
     headerDateEl.textContent = "";
   }
+
 
   // Unified 2nd-Top Date Card: Line 1 = Moon-Sighting Hijri + Yawm + Crescent; Line 2 = Weekday, Bangla Date + Season • Gregorian Date
   const lunarHeadlineEl = document.getElementById("lunar-hijri-headline");
@@ -1465,9 +1773,11 @@ function renderHeaderDatesAndPhase() {
     banglaSublineEl.innerHTML = `${banglaDetails.fullSubline} • <span style="white-space: nowrap;">${gregFull}</span>`;
   }
 
+
   const nowMins = now.getHours() * 60 + now.getMinutes();
   let phaseLabel = t("phase_banner_night");
   let activeWaqtWindow = "";
+
 
   if (nowMins >= sched.lastThirdStart && nowMins < sched.sunrise + 20) {
     phaseLabel = t("phase_banner_fajr");
@@ -1486,11 +1796,13 @@ function renderHeaderDatesAndPhase() {
     activeWaqtWindow = `${formatMinutesToLocalizedTime(sched.isha)} – ${formatMinutesToLocalizedTime(sched.fajr)}`;
   }
 
+
   // Null-safe update in case #next-phase-banner is replaced by the Live Waqt Countdown Bar
   const nextPhaseBannerEl = document.getElementById("next-phase-banner");
   if (nextPhaseBannerEl) {
     nextPhaseBannerEl.textContent = `${phaseLabel} (${activeWaqtWindow})`;
   }
+
 
   const dayOfWeek = now.getDay();
   const fastBanner = document.getElementById("fasting-banner");
@@ -1512,6 +1824,7 @@ function renderHeaderDatesAndPhase() {
     }
   }
 
+
   if (typeof renderFiveWaqtStrip === "function") {
     renderFiveWaqtStrip(now);
   }
@@ -1523,9 +1836,11 @@ function renderHeaderDatesAndPhase() {
   }
 }
 
+
 function getAllHabits() {
   return [...SUNNAH_24_HABITS, ...(appState.customHabits || [])];
 }
+
 
 // Resilient Streak Calculation Using Local Timezone Keys
 // (If today is 0% because the day just started, streak continues from yesterday!)
@@ -1535,9 +1850,11 @@ function calculateStreak() {
   const todayKey = getLocalDateKey(cursor);
   const doneToday = (appState.completionsByDate[todayKey] || []).length;
 
+
   if (doneToday === 0) {
     cursor.setDate(cursor.getDate() - 1);
   }
+
 
   while (true) {
     const key = getLocalDateKey(cursor);
@@ -1552,15 +1869,18 @@ function calculateStreak() {
   return streak;
 }
 
+
 function renderHabits() {
   const container = document.getElementById("habit-list-container");
   if (!container) return;
   const allHabits = getAllHabits();
   const now = new Date();
 
+
   let openCount = 0;
   let expiredMissedCount = 0;
   let activeCycleDoneCount = 0;
+
 
   allHabits.forEach((h) => {
     const isDone = isHabitCompletedInActiveCycle(h, now);
@@ -1569,6 +1889,7 @@ function renderHabits() {
     if (win.status === "open") openCount++;
     if (win.status === "expired" && !isDone) expiredMissedCount++;
   });
+
 
   const lockSummaryEl = document.getElementById("time-lock-summary");
   if (lockSummaryEl) {
@@ -1594,6 +1915,7 @@ function renderHabits() {
         ? "🌿 Seasonal Waqt"
         : "🌿 ঋতুভিত্তিক ওয়াক্ত";
 
+
     lockSummaryEl.textContent =
       appState.locale === "ar"
         ? `${seasonBadge} • متاح: ${openStr} | انتهى: ${expStr}`
@@ -1602,9 +1924,11 @@ function renderHabits() {
         : `${seasonBadge} • চলমান: ${openStr}টি | সমাপ্ত: ${expStr}টি`;
   }
 
+
   const filtered = allHabits.filter((h) => {
     return activePhase === "all" || h.phase === activePhase;
   });
+
 
   const filterCountEl = document.getElementById("filter-count-label");
   if (filterCountEl) {
@@ -1614,16 +1938,20 @@ function renderHabits() {
     });
   }
 
+
   container.innerHTML = "";
+
 
   filtered.forEach((habit) => {
     const isDone = isHabitCompletedInActiveCycle(habit, now);
     const winState = evaluateHabitTimeWindow(habit, now);
 
+
     let itemStateClass = "";
     let checkStateClass = "";
     let checkSymbol = "";
     let statusBadgeHtml = "";
+
 
     if (isDone) {
       itemStateClass = "completed";
@@ -1649,8 +1977,10 @@ function renderHabits() {
       statusBadgeHtml = `<span class="time-status-badge status-open">${winState.badgeText}</span>`;
     }
 
+
     const card = document.createElement("div");
     card.className = `habit-item ${itemStateClass}`;
+
 
     const iconMeta = getHabitIconMeta(habit);
     card.innerHTML = `
@@ -1676,12 +2006,15 @@ function renderHabits() {
       </div>
     `;
 
+
     container.appendChild(card);
   });
+
 
   const total = allHabits.length;
   const doneCount = activeCycleDoneCount;
   const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+
 
   const dailyScoreEl = document.getElementById("daily-score-text");
   if (dailyScoreEl) dailyScoreEl.textContent = `${localizeDigits(pct, appState.locale)}%`;
@@ -1703,9 +2036,11 @@ function renderHabits() {
     );
   }
 
+
   renderWeeklyChart();
   renderLongTermArchive();
 }
+
 
 // Renders the 7 Native Phase Horizontal Progress Bar Graph + Lowest Phase Improvement Recommendation
 function renderCategoryBreakdownGraph(dateKeysArray, barsContainerId, adviceContainerId) {
@@ -1713,8 +2048,10 @@ function renderCategoryBreakdownGraph(dateKeysArray, barsContainerId, adviceCont
   const adviceContainer = document.getElementById(adviceContainerId);
   if (!barsContainer) return;
 
+
   const lang = appState.locale || "bn";
   const allHabits = getAllHabits();
+
 
   // Filter dateKeysArray to active days that actually have at least 1 completion in this specific period
   const activeDateKeys = (dateKeysArray || []).filter((k) => {
@@ -1723,9 +2060,11 @@ function renderCategoryBreakdownGraph(dateKeysArray, barsContainerId, adviceCont
     return hDone > 0 || dDone > 0;
   });
 
+
   // Never fallback to [getTodayKey()] when an unused month/range has 0 active days
   const hasActiveData = activeDateKeys.length > 0;
   const numDays = hasActiveData ? activeDateKeys.length : 1;
+
 
   const categoryResults = CATEGORY_GRAPH_DEFINITIONS.map((cat) => {
     if (!hasActiveData) {
@@ -1736,20 +2075,24 @@ function renderCategoryBreakdownGraph(dateKeysArray, barsContainerId, adviceCont
       };
     }
 
+
     const phaseHabitIds = allHabits
       .filter((h) => h.phase === cat.phaseKey)
       .map((h) => h.id);
+
 
     const morningDuaIds = cat.includeMorningDuas
       ? ["dua_10_subhanallahi_adada", "dua_11_ilman_nafia", "dua_14_ayatul_kursi"]
       : [];
     const eveningDuaIds = cat.includeEveningDuas
-      ? ["dua_01_kalimat_tammat", "dua_15_baqarah_last2"]
+      ? ["dua_01_kalimat_tammat", "dua_15_baqarah_last2", "dua_14_ayatul_kursi::evening"]
       : [];
     const trackedDuaIds = [...morningDuaIds, ...eveningDuaIds];
 
+
     let totalPossible = 0;
     let totalCompleted = 0;
+
 
     activeDateKeys.forEach((dKey) => {
       const completedH = appState.completionsByDate[dKey] || [];
@@ -1767,6 +2110,7 @@ function renderCategoryBreakdownGraph(dateKeysArray, barsContainerId, adviceCont
     });
     totalPossible = Math.max(1, totalPossible);
 
+
     const pct = Math.min(100, Math.round((totalCompleted / totalPossible) * 100));
     return {
       ...cat,
@@ -1774,6 +2118,7 @@ function renderCategoryBreakdownGraph(dateKeysArray, barsContainerId, adviceCont
       pct
     };
   });
+
 
   barsContainer.innerHTML = categoryResults
     .map((item) => {
@@ -1797,6 +2142,7 @@ function renderCategoryBreakdownGraph(dateKeysArray, barsContainerId, adviceCont
     })
     .join("");
 
+
   if (adviceContainer) {
     if (!hasActiveData) {
       adviceContainer.innerHTML = `ℹ️ ${t("archive_empty")}`;
@@ -1804,11 +2150,13 @@ function renderCategoryBreakdownGraph(dateKeysArray, barsContainerId, adviceCont
       return;
     }
 
+
     const overallAvg = Math.round(
       categoryResults.reduce((acc, c) => acc + c.pct, 0) / categoryResults.length
     );
     const sortedByLowest = [...categoryResults].sort((a, b) => a.pct - b.pct);
     const lowest = sortedByLowest[0];
+
 
     if (lowest && lowest.pct < 100) {
       adviceContainer.innerHTML = t("advice_prefix_improve", {
@@ -1824,6 +2172,7 @@ function renderCategoryBreakdownGraph(dateKeysArray, barsContainerId, adviceCont
   }
 }
 
+
 // 7-Day Consistency Matrix Using Local Timezone Date Keys + Weekly Category Breakdown Graph
 function renderWeeklyChart() {
   const chart = document.getElementById("weekly-chart");
@@ -1834,6 +2183,7 @@ function renderWeeklyChart() {
   const todayKey = getTodayKey();
   const weekDateKeys = [];
 
+
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
@@ -1843,6 +2193,7 @@ function renderWeeklyChart() {
     const dayNum = localizeDigits(d.getDate(), appState.locale);
     const count = (appState.completionsByDate[key] || []).length;
     const pct = totalHabits > 0 ? Math.round((count / totalHabits) * 100) : 0;
+
 
     const col = document.createElement("div");
     col.className = `day-col ${key === todayKey ? "today-active" : ""} ${count > 0 ? "has-progress" : ""}`;
@@ -1856,10 +2207,13 @@ function renderWeeklyChart() {
     chart.appendChild(col);
   }
 
+
   renderCategoryBreakdownGraph(weekDateKeys, "weekly-category-bars", "weekly-category-advice");
 }
 
+
 let archiveFilterBySpecificMonth = true;
+
 
 // Multi-Month Archive (Default 30 Days / 1M, Current Month Selected by Default, Click Any Month to Switch)
 function renderLongTermArchive() {
@@ -1867,12 +2221,15 @@ function renderLongTermArchive() {
   const historyListEl = document.getElementById("longterm-history-list");
   if (!monthlyEl || !historyListEl) return;
 
+
   monthlyEl.innerHTML = "";
   historyListEl.innerHTML = "";
+
 
   const totalHabits = getAllHabits().length || 32;
   const localeTag = (I18N_DICTIONARIES[appState.locale] || I18N_DICTIONARIES.bn).localeTag;
   const currentMonthKey = getTodayKey().slice(0, 7);
+
 
   // Sync range pill active state (30D default, 90D, 180D, 365D)
   document.querySelectorAll(".range-pill-btn").forEach((btn) => {
@@ -1880,8 +2237,10 @@ function renderLongTermArchive() {
     btn.classList.toggle("active", days === historyRangeDays);
   });
 
+
   const monthlyStats = {};
   const allRangeDateKeys = [];
+
 
   // Ensure current month always exists first
   {
@@ -1897,6 +2256,7 @@ function renderLongTermArchive() {
     };
   }
 
+
   for (let i = 0; i < historyRangeDays; i++) {
     const d = new Date();
     d.setDate(d.getDate() - i);
@@ -1906,6 +2266,7 @@ function renderLongTermArchive() {
     const doneList = appState.completionsByDate[key] || [];
     const duaList = (appState.duaCompletionsByDate && appState.duaCompletionsByDate[key]) || [];
     const count = doneList.length;
+
 
     if (!monthlyStats[monthKey]) {
       const monthLabel = d.toLocaleDateString(localeTag, { month: "long", year: "numeric" });
@@ -1919,7 +2280,9 @@ function renderLongTermArchive() {
       };
     }
 
+
     monthlyStats[monthKey].dateKeys.push(key);
+
 
     if (count > 0 || duaList.length > 0) {
       const pct = Math.min(100, Math.round((count / totalHabits) * 100));
@@ -1928,12 +2291,14 @@ function renderLongTermArchive() {
         monthlyStats[monthKey].totalPct += pct;
       }
 
+
       const readableDate = d.toLocaleDateString(localeTag, {
         weekday: "short",
         month: "short",
         day: "numeric",
         year: "numeric"
       });
+
 
       monthlyStats[monthKey].recordedRows.push({
         key,
@@ -1944,10 +2309,12 @@ function renderLongTermArchive() {
     }
   }
 
+
   const monthKeys = Object.keys(monthlyStats).sort().reverse();
   if (!selectedArchiveMonthKey || !monthlyStats[selectedArchiveMonthKey]) {
     selectedArchiveMonthKey = currentMonthKey;
   }
+
 
   monthKeys.forEach((mKey) => {
     const st = monthlyStats[mKey];
@@ -1969,10 +2336,12 @@ function renderLongTermArchive() {
     monthlyEl.appendChild(card);
   });
 
+
   const activeMonthObj = monthlyStats[selectedArchiveMonthKey] || monthlyStats[currentMonthKey];
   const monthlyHeadingEl = document.getElementById("monthly-cat-heading");
   const selectedMonthLabelEl = document.getElementById("selected-month-records-label");
   const monthlyBreakdownPanel = document.querySelector(".monthly-breakdown-panel");
+
 
   if (monthlyHeadingEl && activeMonthObj) {
     monthlyHeadingEl.textContent = `${t("cat_monthly_title")} — ${activeMonthObj.label}`;
@@ -1981,8 +2350,10 @@ function renderLongTermArchive() {
     selectedMonthLabelEl.textContent = `${t("selected_month_records")} (${activeMonthObj.label})`;
   }
 
+
   // Strictly bind the monthly graph to the selected month's own dateKeys
   const graphDateKeys = activeMonthObj ? activeMonthObj.dateKeys : [];
+
 
   // Hide the monthly category breakdown graph when the selected month has 0 active days
   if (monthlyBreakdownPanel) {
@@ -1993,11 +2364,13 @@ function renderLongTermArchive() {
     }
   }
 
+
   renderCategoryBreakdownGraph(
     graphDateKeys,
     "monthly-category-bars",
     "monthly-category-advice"
   );
+
 
   // Daily history list always shows the selected month's records
   const rowsToShow = activeMonthObj ? activeMonthObj.recordedRows : [];
@@ -2005,6 +2378,7 @@ function renderLongTermArchive() {
     historyListEl.innerHTML = `<p class="muted">${t("archive_empty")}</p>`;
     return;
   }
+
 
   rowsToShow.forEach((row) => {
     const item = document.createElement("div");
@@ -2019,6 +2393,7 @@ function renderLongTermArchive() {
   });
 }
 
+
 // Inspect Any Past Day's Completed Habits in a Compact Scrollable Modal
 function openDayHistoryModal(dateKey) {
   const doneIds = appState.completionsByDate[dateKey] || [];
@@ -2027,8 +2402,10 @@ function openDayHistoryModal(dateKey) {
     .map((id) => allHabits.find((h) => h.id === id))
     .filter(Boolean);
 
+
   document.getElementById("modal-title").textContent = `${t("day_detail_title")} ${localizeDigits(dateKey, appState.locale)}`;
   document.getElementById("modal-category").textContent = `${localizeDigits(doneIds.length, appState.locale)} / ${localizeDigits(allHabits.length, appState.locale)} (${localizeDigits(Math.round((doneIds.length / (allHabits.length || 32)) * 100), appState.locale)}%)`;
+
 
   const evidenceEl = document.getElementById("modal-evidence");
   const evidenceHeadingEl = evidenceEl?.parentElement?.querySelector("h4");
@@ -2041,8 +2418,10 @@ function openDayHistoryModal(dateKey) {
         : "✅ এই দিনে সম্পন্নকৃত সুন্নাহ আমলসমূহ";
   }
 
+
   const wisdomSection = document.getElementById("modal-wisdom")?.parentElement;
   if (wisdomSection) wisdomSection.style.display = "none";
+
 
   if (completedHabits.length > 0) {
     evidenceEl.innerHTML = `<div class="compact-history-grid">${completedHabits
@@ -2052,13 +2431,16 @@ function openDayHistoryModal(dateKey) {
     evidenceEl.textContent = t("day_detail_none");
   }
 
+
   document.getElementById("fact-modal").classList.remove("hidden");
   if (typeof pushAppHistoryState === "function") pushAppHistoryState("modal");
 }
 
+
 async function toggleHabit(habitId) {
   const habit = getAllHabits().find((h) => h.id === habitId);
   if (!habit) return;
+
 
   const now = new Date();
   const targetKey = resolveHabitLedgerDateKey(habit, now);
@@ -2069,6 +2451,7 @@ async function toggleHabit(habitId) {
   const list = appState.completionsByDate[targetKey];
   const isDone = isHabitCompletedInActiveCycle(habit, now);
   const winState = evaluateHabitTimeWindow(habit, now);
+
 
   // 1. Block ticking if daily time window has expired
   if (!isDone && winState.status === "expired") {
@@ -2082,6 +2465,7 @@ async function toggleHabit(habitId) {
     return;
   }
 
+
   // 2. Block ticking if daily time window has not started yet
   if (!isDone && winState.status === "upcoming") {
     const upcomingMsg =
@@ -2094,6 +2478,7 @@ async function toggleHabit(habitId) {
     return;
   }
 
+
   // 3. Seal completed habit once its window finishes so past window records cannot be tampered with
   if (isDone && !winState.canTick) {
     const sealedMsg =
@@ -2105,6 +2490,7 @@ async function toggleHabit(habitId) {
     showTimeLockToast(sealedMsg);
     return;
   }
+
 
   if (isDone) {
     const idxTarget = list.indexOf(habitId);
@@ -2123,6 +2509,7 @@ async function toggleHabit(habitId) {
   renderHabits();
 }
 
+
 function openHabitModal(habitId) {
   const habit = getAllHabits().find((h) => h.id === habitId);
   if (!habit) return;
@@ -2134,6 +2521,7 @@ function openHabitModal(habitId) {
   const wisdomSection = document.getElementById("modal-wisdom")?.parentElement;
   if (wisdomSection) wisdomSection.style.display = "block";
 
+
   document.getElementById("modal-title").textContent = getHabitTitle(habit);
   document.getElementById("modal-category").textContent = getHabitTime(habit);
   evidenceEl.textContent = getHabitEvidence(habit);
@@ -2142,7 +2530,9 @@ function openHabitModal(habitId) {
   if (typeof pushAppHistoryState === "function") pushAppHistoryState("modal");
 }
 
+
 // Muhasabah UI helpers removed (appState.diaryEntries preserved for SHA-256 backup compatibility)
+
 
 document.addEventListener("DOMContentLoaded", async () => {
   try {
@@ -2151,6 +2541,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   } catch (initPaintErr) {
     console.warn("Initial synchronous paint warning:", initPaintErr);
   }
+
 
   try {
     await Promise.race([
@@ -2161,6 +2552,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   } catch (storageBootErr) {
     console.warn("Storage boot fallback warning:", storageBootErr);
   }
+
 
   if ("serviceWorker" in navigator) {
     const isNativeShell =
@@ -2183,6 +2575,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+
   // Real-Time 1-Second Live Countdown Ticker for Ongoing Prayers ("ওয়াক্ত শেষ হতে বাকি:" section)
   tickOngoingPrayerLiveCountdown();
   setInterval(() => {
@@ -2192,6 +2585,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       console.warn("Live countdown tick warning:", err);
     }
   }, 1000);
+
 
   // Automatic Real-Time Waqt Lock, Habit Window & Midnight Rollover Watcher (Refreshes every 15s)
   setInterval(() => {
@@ -2208,11 +2602,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }, 15000);
 
+
   const langSwitcher = document.getElementById("lang-switcher");
   if (langSwitcher) {
     langSwitcher.addEventListener("change", async (e) => {
       const requestedLang = e.target.value;
       if (!I18N_DICTIONARIES[requestedLang]) return;
+
 
       const currentDigest = await computeI18nDictionaryHash();
       if (currentDigest !== verifiedI18nDigest || !Object.isFrozen(I18N_DICTIONARIES)) {
@@ -2221,11 +2617,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
 
+
       appState.locale = requestedLang;
       applyLanguageToDOM();
       await saveAndSealState();
     });
   }
+
 
   const rangePillsContainer = document.getElementById("archive-range-pills");
   if (rangePillsContainer) {
@@ -2242,12 +2640,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+
   const resetTodayBtnEl = document.getElementById("reset-today-btn");
   if (resetTodayBtnEl) resetTodayBtnEl.addEventListener("click", async () => {
     const now = new Date();
     const todayKey = getLocalDateKey(now);
     const prevKey = getPreviousSolarDateKey(now);
     const allHabits = getAllHabits();
+
 
     // Keep deeds whose time window has already expired (sealed) and only reset currently open windows
     const currentList = appState.completionsByDate[todayKey] || [];
@@ -2256,6 +2656,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!h) return false;
       return !evaluateHabitTimeWindow(h, now).canTick;
     });
+
 
     // If post-midnight (00:00 -> Fajr - 1), also allow resetting open cross-midnight habits from the active Islamic night
     if (Array.isArray(appState.completionsByDate[prevKey])) {
@@ -2270,9 +2671,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
     }
 
+
     await saveAndSealState();
     renderHabits();
   });
+
 
   document.querySelectorAll(".filter-bar .chip").forEach((chip) => {
     chip.addEventListener("click", () => {
@@ -2282,6 +2685,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderHabits();
     });
   });
+
 
   document.getElementById("habit-list-container").addEventListener("click", (e) => {
     const checkEl = e.target.closest("[data-toggle]");
@@ -2294,6 +2698,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       openHabitModal(infoEl.dataset.info);
     }
   });
+
 
   // Click on any Month card to switch month archive, or click a day row (Category Bar rows are strictly non-clickable)
   document.getElementById("tab-vault").addEventListener("click", (e) => {
@@ -2311,6 +2716,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+
   const closeModalBtnEl = document.getElementById("close-modal-btn");
   const factModalEl = document.getElementById("fact-modal");
   if (closeModalBtnEl && factModalEl) {
@@ -2321,6 +2727,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (e.target === factModalEl) factModalEl.classList.add("hidden");
     });
   }
+
 
   const selector = document.getElementById("tasbih-selector");
   if (selector) {
@@ -2336,6 +2743,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       updateTasbihCircularUI();
     });
   }
+
 
   const tapArea = document.getElementById("tasbih-tap-area");
   if (tapArea) {
@@ -2366,6 +2774,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+
   const resetTasbihBtn = document.getElementById("tasbih-reset-btn");
   if (resetTasbihBtn) {
     resetTasbihBtn.addEventListener("click", () => {
@@ -2379,6 +2788,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+
   const duasContainer = document.getElementById("duas-list-container");
   if (duasContainer) {
     duasContainer.addEventListener("click", (e) => {
@@ -2389,7 +2799,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+
   // Muhasabah Diary & combined 24H Routine sections removed per v5.0 Master Section UI architecture
+
 
   document.getElementById("add-custom-habit-btn").addEventListener("click", async () => {
     const titleInput = document.getElementById("custom-title");
@@ -2399,6 +2811,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rawPhase = phaseSelect ? phaseSelect.value : "tahajjud_fajr";
     const phase = PHASE_KEY_TO_TITLE_I18N[rawPhase] ? rawPhase : "tahajjud_fajr";
     const fact = factInput ? factInput.value.trim().slice(0, 500) : "";
+
 
     if (!title) {
       if (titleInput) titleInput.focus();
@@ -2412,6 +2825,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
+
     const newHabitObj = {
       id: "s24_custom_" + Date.now(),
       isCustom: true,
@@ -2422,7 +2836,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       customFact: fact
     };
 
+
     appState.customHabits.push(newHabitObj);
+
 
     if (titleInput) titleInput.value = "";
     if (factInput) factInput.value = "";
@@ -2437,11 +2853,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     showCustomHabitAddedModal(newHabitObj);
   });
 
+
   document.getElementById("export-backup-btn").addEventListener("click", async () => {
     await saveAndSealState();
     const timeStamp = new Date().toTimeString().slice(0, 8).replace(/:/g, "-");
     const fileName = `sunnah-24-backup-${getTodayKey()}-${timeStamp}.json`;
     const jsonString = JSON.stringify(appState, null, 2);
+
 
     const getSuccessMessage = (savedLocation) => {
       if (appState.locale === "ar") {
@@ -2452,6 +2870,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       return `✅ সুন্নাহ ২৪ ব্যাকআপ আপনার ফোনে সংরক্ষিত হয়েছে!\n📁 ফোল্ডার: ${savedLocation}`;
     };
+
 
     if (
       window.AndroidDownloader &&
@@ -2464,6 +2883,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
 
+
     try {
       const blob = new Blob([jsonString], { type: "application/json;charset=utf-8" });
       const url = URL.createObjectURL(blob);
@@ -2473,6 +2893,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       a.setAttribute("download", fileName);
       document.body.appendChild(a);
       a.click();
+
 
       setTimeout(() => {
         if (a.parentNode) document.body.removeChild(a);
@@ -2489,6 +2910,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+
   document.getElementById("import-backup-input").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -2503,6 +2925,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!imported.locale) imported.locale = "bn";
       if (!imported.i18nHash) imported.i18nHash = verifiedI18nDigest;
 
+
       if (imported.signature) {
         const expectedSig = await computeSHA256(getCanonicalStatePayload(imported, false));
         const legacySig = await computeSHA256(getCanonicalStatePayload(imported, true));
@@ -2513,6 +2936,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return;
         }
       }
+
 
       // Validate & sanitize imported customHabits against allowed phase keys to prevent corrupted/malicious payloads
       const allowedPhases = new Set([
@@ -2538,6 +2962,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           }));
       }
 
+
       // Deep-merge imported backup with existing history so importing never wipes other days
       const merged = mergeHistoryStates([imported, appState]);
       if (merged) {
@@ -2554,16 +2979,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 });
 
+
 // ============================================================================
 // SMART ANDROID APK & PWA BACK-BUTTON NAVIGATION ENGINE (NEVER EXITS ABRUPTLY)
 // ============================================================================
 let lastBackTapTime = 0;
+
 
 function pushAppHistoryState(contextTag = "nav") {
   try {
     history.pushState({ sunnah24: contextTag, ts: Date.now() }, "");
   } catch {}
 }
+
 
 function showExitToast() {
   let toast = document.getElementById("s24-exit-toast");
@@ -2585,13 +3013,17 @@ function showExitToast() {
   }, 2000);
 }
 
+
 // Superseded legacy handleSunnahBackNavigation #1 consolidated into unifiedLIFO modal & view handler
+
 
 document.addEventListener("DOMContentLoaded", () => {
   // Seed initial history state so back button is intercepted by WebView
   pushAppHistoryState("root-guard");
 
+
   // Tab clicks are tracked & scroll-preserved via switchTabProgrammatically
+
 
   // Track Phase chip clicks
   document.querySelectorAll(".filter-bar .chip").forEach((chip) => {
@@ -2602,19 +3034,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+
   window.addEventListener("popstate", () => {
     window.handleSunnahBackNavigation();
   });
 });
 
+
 // ============================================================================
-// WEBSITE-ONLY 1-CLICK LATEST APK INSTALLER ENGINE (HIDDEN INSIDE APK)
+// WEBSITE-ONLY 1-CLICK LATEST APK INSTALLER ENGINE (HIDDEN INSIDE NATIVE APPS)
 // ============================================================================
 function initWebsiteOnlyApkInstaller() {
   const apkBtn = document.getElementById("web-apk-download-btn");
   if (!apkBtn) return;
 
-  // 1. Detect if running inside the installed Android APK / Capacitor Native Shell
+
   const isInsideNativeApk =
     Boolean(window.AndroidDownloader) ||
     Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
@@ -2622,19 +3056,22 @@ function initWebsiteOnlyApkInstaller() {
     window.location.protocol === "file:" ||
     (window.location.hostname === "localhost" && Boolean(window.Capacitor));
 
-  // If inside the APK, keep the button strictly hidden
+
   if (isInsideNativeApk) {
     apkBtn.classList.add("hidden");
+    apkBtn.removeAttribute("href");
     return;
   }
 
-  // 2. Running on the Website (https://mkrweb.github.io/sunnah-24/) -> Show Button!
+
   apkBtn.classList.remove("hidden");
 
-    const updateApkButtonLabel = () => {
+
+  const updateApkButtonLabel = () => {
     const span = apkBtn.querySelector("span");
     if (span) span.textContent = "Install App";
   };
+
 
   updateApkButtonLabel();
   const langSwitcher = document.getElementById("lang-switcher");
@@ -2642,8 +3079,7 @@ function initWebsiteOnlyApkInstaller() {
     langSwitcher.addEventListener("change", updateApkButtonLabel);
   }
 
-  // 3. Dynamically fetch the exact latest .apk asset URL from GitHub Releases API
-  // so 1-click download always grabs the newest APK regardless of version number
+
   fetch("https://api.github.com/repos/MKRWeb/sunnah-24/releases/latest")
     .then((res) => (res.ok ? res.json() : null))
     .then((releaseData) => {
@@ -2656,26 +3092,18 @@ function initWebsiteOnlyApkInstaller() {
         apkBtn.setAttribute("title", `Download ${apkAsset.name}`);
       }
     })
-    .catch(() => {
-      apkBtn.href = "https://github.com/MKRWeb/sunnah-24/releases/latest/download/Sunnah-24-v4.2-Enterprise-Signed.apk";
-    });
+    .catch(() => {});
 }
+
 
 document.addEventListener("DOMContentLoaded", () => {
   initWebsiteOnlyApkInstaller();
 });
 
-// ============================================================================
-// PLAY-STORE COMPLIANT VERSION BADGE & SIDELOAD-ONLY UPDATE ENGINE (v4.2)
-// Google Play Device & Network Abuse Policy Guarantee:
-// - Release Play Store AAB (`isSelfUpdateSupported() === false`) NEVER queries
-//   GitHub Releases or downloads external APKs; updates are handled 100% by Google Play.
-// - Sideloaded Debug APK (`isSelfUpdateSupported() === true`) retains full
-//   in-app update checking and installation.
-// ============================================================================
-let latestRemoteApkUrl = "";
-let latestRemoteVersionTag = "";
 
+// ============================================================================
+// PLAY-STORE COMPLIANT VERSION BADGE & SIDELOAD-ONLY DELEGATION
+// ============================================================================
 function isSideloadSelfUpdateEnabled() {
   try {
     if (
@@ -2684,16 +3112,10 @@ function isSideloadSelfUpdateEnabled() {
     ) {
       return Boolean(window.AndroidDownloader.isSelfUpdateSupported());
     }
-    // Backward compatibility only if native bridge explicitly exposes downloadAndAutoInstallVersionApk
-    if (
-      window.AndroidDownloader &&
-      typeof window.AndroidDownloader.downloadAndAutoInstallVersionApk === "function"
-    ) {
-      return true;
-    }
   } catch {}
   return false;
 }
+
 
 function getInstalledAppVersionTag() {
   try {
@@ -2705,8 +3127,9 @@ function getInstalledAppVersionTag() {
       if (nativeVer) return nativeVer.startsWith("v") ? nativeVer : `v${nativeVer}`;
     }
   } catch {}
-  return "v4.2.0";
+  return "v4.7.0";
 }
+
 
 function renderInstalledVersionBadge() {
   const badge = document.getElementById("integrity-badge");
@@ -2715,240 +3138,16 @@ function renderInstalledVersionBadge() {
   }
 }
 
-function initInAppUpdateChecker(manualTrigger = false) {
-  // Strictly disabled inside Play Store Release AAB builds to satisfy Google Play Device & Network Abuse Policy
-  if (!isSideloadSelfUpdateEnabled()) return;
-
-  const isInsideNativeApk =
-    Boolean(window.AndroidDownloader) ||
-    Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
-    window.location.protocol === "capacitor:" ||
-    window.location.protocol === "file:";
-
-  if (!isInsideNativeApk && !manualTrigger) return;
-
-  const installedTag = getInstalledAppVersionTag();
-
-  fetch("https://api.github.com/repos/MKRWeb/sunnah-24/releases/latest", { cache: "no-store" })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((release) => {
-      if (!release || !release.tag_name) return;
-      const latestTag = release.tag_name.trim();
-
-      if (latestTag !== installedTag) {
-        const apkAsset = (release.assets || []).find(
-          (a) => a.name && a.name.toLowerCase().endsWith(".apk")
-        );
-        if (!apkAsset || !apkAsset.browser_download_url) return;
-
-        latestRemoteApkUrl = apkAsset.browser_download_url;
-        latestRemoteVersionTag = latestTag;
-
-        let alreadyOnDevice = false;
-        if (
-          window.AndroidDownloader &&
-          typeof window.AndroidDownloader.isVersionApkCached === "function"
-        ) {
-          alreadyOnDevice = Boolean(window.AndroidDownloader.isVersionApkCached(latestTag));
-        }
-
-        showUpdateNotificationBanner(latestTag, alreadyOnDevice);
-      } else if (manualTrigger) {
-        alert(
-          appState.locale === "bn"
-            ? `✅ আলহামদুলিল্লাহ! আপনি সর্বশেষ সংস্করণ (${installedTag}) ব্যবহার করছেন।`
-            : `✅ Alhamdulillah! You are on the latest version (${installedTag}).`
-        );
-      }
-    })
-    .catch(() => {});
-}
-
-function showUpdateNotificationBanner(newVersion, isAlreadyOnDevice) {
-  if (!isSideloadSelfUpdateEnabled()) return;
-
-  const existing = document.getElementById("s24-update-banner");
-  if (existing) existing.remove();
-
-  const banner = document.createElement("div");
-  banner.id = "s24-update-banner";
-  banner.className = "update-banner-card";
-  banner.setAttribute("data-cached", isAlreadyOnDevice ? "true" : "false");
-
-  const safeVersion = escapeHtml(newVersion);
-  const msgText =
-    appState.locale === "ar"
-      ? `✨ تحديث جديد (${safeVersion}) متاح لتطبيق سنة ٢٤!`
-      : appState.locale === "en"
-      ? `✨ Update (${safeVersion}) Available for Sunnah 24!`
-      : `✨ সুন্নাহ ২৪-এর নতুন আপডেট (${safeVersion}) প্রস্তুত!`;
-
-  const subText = isAlreadyOnDevice
-    ? appState.locale === "bn"
-      ? "আপডেট ফাইলটি আপনার ফোনে প্রস্তুত আছে। সরাসরি ইনস্টল করুন।"
-      : "Update APK is already saved on your phone. Tap to install."
-    : appState.locale === "bn"
-    ? "ডাউনলোড শেষ হওয়ার সাথে সাথেই স্বয়ংক্রিয়ভাবে ইনস্টলার চালু হবে।"
-    : "Automatically triggers the package installer right after download finishes.";
-
-  const btnText = isAlreadyOnDevice
-    ? appState.locale === "bn"
-      ? "📦 এখনই ইনস্টল করুন"
-      : "📦 Install Now"
-    : appState.locale === "bn"
-    ? "🚀 আপডেট করুন"
-    : "🚀 Update Now";
-
-  const dismissText =
-    appState.locale === "ar" ? "لاحقاً" : appState.locale === "en" ? "Later" : "পরে";
-
-  banner.innerHTML = `
-    <div class="update-banner-content">
-      <span>🚀</span>
-      <div style="flex:1;">
-        <strong id="s24-update-title">${msgText}</strong>
-        <small id="s24-update-status">${subText}</small>
-        <div id="s24-update-progress-wrap" class="progress-track" style="display:none;height:6px;margin:6px 0 2px;">
-          <div id="s24-update-progress-bar" class="progress-fill" style="width:0%;"></div>
-        </div>
-      </div>
-    </div>
-    <div class="update-banner-actions">
-      <button id="trigger-native-update-btn" class="btn-update-action" style="background:var(--accent-gold);color:#05130e;font-weight:800;">${btnText}</button>
-      <button class="btn-update-dismiss" onclick="document.getElementById('s24-update-banner').remove()">${dismissText}</button>
-    </div>
-  `;
-
-  document.body.appendChild(banner);
-
-  document.getElementById("trigger-native-update-btn").addEventListener("click", () => {
-    const btn = document.getElementById("trigger-native-update-btn");
-    const statusEl = document.getElementById("s24-update-status");
-    const progWrap = document.getElementById("s24-update-progress-wrap");
-
-    if (
-      window.AndroidDownloader &&
-      typeof window.AndroidDownloader.canRequestPackageInstalls === "function" &&
-      !window.AndroidDownloader.canRequestPackageInstalls() &&
-      typeof window.AndroidDownloader.openUnknownSourceSettings === "function" &&
-      banner.getAttribute("data-needs-perm") === "true"
-    ) {
-      window.AndroidDownloader.openUnknownSourceSettings();
-      return;
-    }
-
-    if (banner.getAttribute("data-cached") === "true") {
-      if (
-        window.AndroidDownloader &&
-        typeof window.AndroidDownloader.installCachedVersionApk === "function"
-      ) {
-        window.AndroidDownloader.installCachedVersionApk(latestRemoteVersionTag);
-        return;
-      }
-      if (
-        window.AndroidDownloader &&
-        typeof window.AndroidDownloader.installLocalApk === "function"
-      ) {
-        window.AndroidDownloader.installLocalApk();
-        return;
-      }
-    }
-
-    if (
-      window.AndroidDownloader &&
-      typeof window.AndroidDownloader.downloadAndAutoInstallVersionApk === "function"
-    ) {
-      btn.disabled = true;
-      btn.textContent = appState.locale === "bn" ? "⏳ ০% ডাউনলোড হচ্ছে..." : "⏳ Downloading 0%...";
-      if (progWrap) progWrap.style.display = "block";
-      if (statusEl) {
-        statusEl.textContent =
-          appState.locale === "bn"
-            ? "ডাউনলোড শেষ হলে স্বয়ংক্রিয়ভাবে ইনস্টল স্ক্রিন ওপেন হবে..."
-            : "Package installer will launch automatically at 100%...";
-      }
-      window.AndroidDownloader.downloadAndAutoInstallVersionApk(
-        latestRemoteApkUrl,
-        latestRemoteVersionTag
-      );
-      return;
-    }
-
-    if (
-      window.AndroidDownloader &&
-      typeof window.AndroidDownloader.downloadAndInstallApk === "function"
-    ) {
-      btn.disabled = true;
-      if (progWrap) progWrap.style.display = "block";
-      window.AndroidDownloader.downloadAndInstallApk(latestRemoteApkUrl);
-    }
-  });
-}
-
-// Live Progress Bar & Automatic Installer Trigger Callback
-window.onSunnahApkDownloadProgress = function (percent, statusText) {
-  const btn = document.getElementById("trigger-native-update-btn");
-  const statusEl = document.getElementById("s24-update-status");
-  const banner = document.getElementById("s24-update-banner");
-  const progWrap = document.getElementById("s24-update-progress-wrap");
-  const progBar = document.getElementById("s24-update-progress-bar");
-
-  if (progWrap && percent >= 0) {
-    progWrap.style.display = "block";
-  }
-  if (progBar && percent >= 0) {
-    progBar.style.width = `${Math.min(100, percent)}%`;
-  }
-
-  if (btn && percent >= 0 && percent < 100) {
-    btn.textContent = `⬇️ ${localizeDigits(percent, appState.locale)}%`;
-  }
-  if (statusEl && statusText) {
-    statusEl.textContent = statusText;
-  }
-
-  if (percent >= 100) {
-    if (banner) banner.setAttribute("data-cached", "true");
-    if (progBar) progBar.style.width = "100%";
-    const needsSourcePerm =
-      window.AndroidDownloader &&
-      typeof window.AndroidDownloader.canRequestPackageInstalls === "function" &&
-      !window.AndroidDownloader.canRequestPackageInstalls();
-
-    if (btn) {
-      btn.disabled = false;
-      btn.style.background = "var(--accent-emerald)";
-      btn.style.color = "#ffffff";
-      btn.textContent = needsSourcePerm
-        ? appState.locale === "bn"
-          ? "⚙️ ইনস্টল অনুমতি দিন"
-          : "⚙️ Allow & Install"
-        : appState.locale === "bn"
-        ? "📦 এখনই ইনস্টল করুন"
-        : "📦 Install Now";
-    }
-    if (statusEl && !statusText) {
-      statusEl.textContent = needsSourcePerm
-        ? appState.locale === "bn"
-          ? "⚙️ সেটিংস থেকে 'Allow from this source' চালু করলেই স্বয়ংক্রিয়ভাবে ইনস্টল হবে।"
-          : "⚙️ Enable 'Allow from this source' in Settings to auto-launch installer."
-        : appState.locale === "bn"
-        ? "✅ ডাউনলোড সম্পন্ন! স্বয়ংক্রিয়ভাবে ইনস্টলার চালু হয়েছে।"
-        : "✅ Download complete! Package installer launched automatically.";
-    }
-  }
-};
 
 document.addEventListener("DOMContentLoaded", () => {
   renderInstalledVersionBadge();
-  if (isSideloadSelfUpdateEnabled()) {
-    setTimeout(() => initInAppUpdateChecker(false), 2500);
-  }
+
 
   const STANDARD_INTRO_HOLD_MS = 850;
   const SESSION_INTRO_SHOWN_KEY = "SUNNAH_24_SESSION_INTRO_SHOWN_V1";
   let splashHideTimer = null;
   let splashFadeTimer = null;
+
 
   function hideIntroSplashImmediately() {
     if (splashHideTimer) clearTimeout(splashHideTimer);
@@ -2960,6 +3159,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+
   function hasActiveSessionAlreadyShownIntro() {
     if (window.__S24_ACTIVE_SESSION_INTRO_DONE === true) return true;
     try {
@@ -2969,12 +3169,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+
   function markActiveSessionIntroShown() {
     window.__S24_ACTIVE_SESSION_INTRO_DONE = true;
     try {
       sessionStorage.setItem(SESSION_INTRO_SHOWN_KEY, "1");
     } catch {}
   }
+
 
   function triggerStandardIntroSplash(holdMs = STANDARD_INTRO_HOLD_MS) {
     let splash = document.getElementById("s24-startup-splash");
@@ -2995,8 +3197,10 @@ document.addEventListener("DOMContentLoaded", () => {
       splash.classList.remove("splash-hidden");
     }
 
+
     if (splashHideTimer) clearTimeout(splashHideTimer);
     if (splashFadeTimer) clearTimeout(splashFadeTimer);
+
 
     splashHideTimer = setTimeout(() => {
       splash.classList.add("splash-hidden");
@@ -3014,8 +3218,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }, holdMs);
   }
 
-  // Strictly show entrance animation ONLY on a brand-new app session.
-  // Never re-trigger when resuming from background or BFCache while active in background.
+
   if (!hasActiveSessionAlreadyShownIntro()) {
     markActiveSessionIntroShown();
     triggerStandardIntroSplash(STANDARD_INTRO_HOLD_MS);
@@ -3023,12 +3226,14 @@ document.addEventListener("DOMContentLoaded", () => {
     hideIntroSplashImmediately();
   }
 
+
   window.addEventListener("pageshow", (event) => {
     if (event.persisted || hasActiveSessionAlreadyShownIntro()) {
       hideIntroSplashImmediately();
     }
   });
 });
+
 
 // ============================================================================
 // MUSLIM BANGLA / MUSLIM'S DAY 5-WAQT STRIP SMART TIME-RANGE POPUP ENGINE
@@ -3038,12 +3243,15 @@ document.addEventListener("DOMContentLoaded", () => {
 // ============================================================================
 let activeSelectedWaqtPopupId = null;
 
+
 function ensureWaqtPopupContainer() {
   let popupWrap = document.getElementById("waqt-range-popup-wrap");
   if (popupWrap) return popupWrap;
 
+
   const stripCard = document.querySelector(".waqt-strip-card");
   if (!stripCard) return null;
+
 
   popupWrap = document.createElement("div");
   popupWrap.id = "waqt-range-popup-wrap";
@@ -3054,19 +3262,23 @@ function ensureWaqtPopupContainer() {
   return popupWrap;
 }
 
+
 function getExactWaqtPopupDetails(waqtId, now = new Date()) {
   const sched = computeSeasonalPrayerSchedule(now);
+  const locNow = getSelectedLocationWallClockDate(now, sched);
   const lang = appState.locale || "bn";
-  const middayMeta = resolveMiddayWaqtMeta(now, lang);
-  const nowMins = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  const middayMeta = resolveMiddayWaqtMeta(locNow, lang);
+  const nowMins = locNow.getHours() * 60 + locNow.getMinutes() + locNow.getSeconds() / 60;
   const pWindows = sched.prohibitedWindows || {
     sunrise: { start: sched.sunrise, end: sched.sunrise + 15 },
     zawal: { start: sched.zawal, end: sched.dhuhr },
     sunset: { start: sched.sunset - 15, end: sched.sunset }
   };
 
+
   const isHanafi = sched.profile && sched.profile.asrShadowFactor === 2;
   let meta = null;
+
 
   if (waqtId === "fajr") {
     const startMins = sched.fajr;
@@ -3079,6 +3291,7 @@ function getExactWaqtPopupDetails(waqtId, now = new Date()) {
       : nowMins < sched.fajr
       ? sched.fajr - nowMins
       : 1440 - nowMins + sched.fajr;
+
 
     meta = {
       id: "fajr",
@@ -3115,6 +3328,7 @@ function getExactWaqtPopupDetails(waqtId, now = new Date()) {
       : nowMins < sched.dhuhr
       ? sched.dhuhr - nowMins
       : 1440 - nowMins + sched.dhuhr;
+
 
     meta = {
       id: "dhuhr",
@@ -3167,6 +3381,7 @@ function getExactWaqtPopupDetails(waqtId, now = new Date()) {
       ? sched.asr - nowMins
       : 1440 - nowMins + sched.asr;
 
+
     meta = {
       id: "asr",
       phase: "dhuhr_asr",
@@ -3213,6 +3428,7 @@ function getExactWaqtPopupDetails(waqtId, now = new Date()) {
       ? sched.maghrib - nowMins
       : 1440 - nowMins + sched.maghrib;
 
+
     meta = {
       id: "maghrib",
       phase: "maghrib_isha",
@@ -3249,6 +3465,7 @@ function getExactWaqtPopupDetails(waqtId, now = new Date()) {
       ? sched.fajr + 1440 - currentPos
       : sched.isha - nowMins;
 
+
     meta = {
       id: "isha",
       phase: "maghrib_isha",
@@ -3275,8 +3492,10 @@ function getExactWaqtPopupDetails(waqtId, now = new Date()) {
     };
   }
 
+
   return meta;
 }
+
 
 function positionWaqtPopupArrow(waqtId) {
   const arrowEl = document.getElementById("waqt-popup-arrow");
@@ -3285,18 +3504,22 @@ function positionWaqtPopupArrow(waqtId) {
   const pillEl = infoBtnEl || document.querySelector(`.waqt-pill-card[data-waqt-id="${waqtId}"]`);
   if (!arrowEl || !wrapEl || !pillEl) return;
 
+
   const wrapRect = wrapEl.getBoundingClientRect();
   const pillRect = pillEl.getBoundingClientRect();
   if (wrapRect.width <= 0) return;
+
 
   const centerOffset = pillRect.left + pillRect.width / 2 - wrapRect.left;
   const clampedPx = Math.max(24, Math.min(wrapRect.width - 24, centerOffset));
   arrowEl.style.left = `${Math.round(clampedPx)}px`;
 }
 
+
 function renderWaqtTimeRangePopup(waqtId, now = new Date()) {
   const popupWrap = ensureWaqtPopupContainer();
   if (!popupWrap) return;
+
 
   if (!waqtId) {
     popupWrap.classList.add("hidden");
@@ -3308,8 +3531,10 @@ function renderWaqtTimeRangePopup(waqtId, now = new Date()) {
     return;
   }
 
+
   const info = getExactWaqtPopupDetails(waqtId, now);
   if (!info) return;
+
 
   const lang = appState.locale || "bn";
   const startClockFull = formatMinutesToLocalizedTime(info.startMins, lang);
@@ -3317,10 +3542,12 @@ function renderWaqtTimeRangePopup(waqtId, now = new Date()) {
   const startShort = formatShortWaqtClock(info.startMins, lang);
   const endShort = formatShortWaqtClock(info.endMins, lang);
 
+
   let statusClass = "status-upcoming";
   let statusBadgeText = "";
   let countdownLabel = "";
   let countdownVal = formatRemainingDurationText(info.remOrStartsMins, lang);
+
 
   if (info.isActive) {
     statusClass = "status-active";
@@ -3354,6 +3581,7 @@ function renderWaqtTimeRangePopup(waqtId, now = new Date()) {
         : "Waqt Starts In:";
   }
 
+
   const startLbl = lang === "bn" ? "শুরু (Start)" : lang === "ar" ? "بداية الوقت" : "Starts At";
   const endLbl = lang === "bn" ? "শেষ (End)" : lang === "ar" ? "نهاية الوقت" : "Ends At";
   const primeLbl =
@@ -3368,6 +3596,7 @@ function renderWaqtTimeRangePopup(waqtId, now = new Date()) {
       : lang === "ar"
       ? "عرض سنن هذا الوقت ➔"
       : "Filter Phase Sunnahs ➔";
+
 
   popupWrap.innerHTML = `
     <div id="waqt-popup-arrow" class="waqt-popup-arrow"></div>
@@ -3386,6 +3615,7 @@ function renderWaqtTimeRangePopup(waqtId, now = new Date()) {
         </div>
       </div>
 
+
       <div class="waqt-popup-time-grid">
         <div class="waqt-popup-time-box start-box">
           <span class="waqt-popup-time-lbl">${startLbl}</span>
@@ -3398,6 +3628,7 @@ function renderWaqtTimeRangePopup(waqtId, now = new Date()) {
         </div>
       </div>
 
+
       <div class="waqt-popup-meta-rows">
         <div class="waqt-popup-meta-item single-line-meta-row">
           <span class="meta-row-label">${primeLbl}</span>
@@ -3409,6 +3640,7 @@ function renderWaqtTimeRangePopup(waqtId, now = new Date()) {
         </div>
       </div>
 
+
       <div class="waqt-popup-sunnah-note">
         <span>${info.rakahNote}</span>
         <button type="button" class="waqt-popup-filter-btn" data-popup-filter-phase="${info.phase}">${filterBtnTxt}</button>
@@ -3416,7 +3648,9 @@ function renderWaqtTimeRangePopup(waqtId, now = new Date()) {
     </div>
   `;
 
+
   popupWrap.classList.remove("hidden");
+
 
   document.querySelectorAll(".waqt-pill-card").forEach((btn) => {
     const isTarget = btn.getAttribute("data-waqt-id") === waqtId;
@@ -3424,13 +3658,16 @@ function renderWaqtTimeRangePopup(waqtId, now = new Date()) {
     btn.setAttribute("aria-expanded", isTarget ? "true" : "false");
   });
 
+
   requestAnimationFrame(() => positionWaqtPopupArrow(waqtId));
 }
+
 
 function syncOpenWaqtPopupIfVisible(now = new Date()) {
   if (!activeSelectedWaqtPopupId) return;
   renderWaqtTimeRangePopup(activeSelectedWaqtPopupId, now);
 }
+
 
 document.addEventListener("DOMContentLoaded", () => {
   const waqtGrid = document.getElementById("five-waqt-grid");
@@ -3446,6 +3683,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!clickedId) return;
       if (navigator.vibrate) navigator.vibrate(14);
 
+
       if (activeSelectedWaqtPopupId === clickedId) {
         activeSelectedWaqtPopupId = null;
         renderWaqtTimeRangePopup(null);
@@ -3459,6 +3697,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   document.addEventListener("click", (e) => {
     const closeBtn = e.target.closest("#waqt-popup-close-btn");
     if (closeBtn) {
@@ -3466,6 +3705,7 @@ document.addEventListener("DOMContentLoaded", () => {
       renderWaqtTimeRangePopup(null);
       return;
     }
+
 
     const filterBtn = e.target.closest("[data-popup-filter-phase]");
     if (filterBtn) {
@@ -3480,12 +3720,14 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+
     // Dismiss popup automatically when tapping outside the 5-Waqt card
     if (activeSelectedWaqtPopupId && !e.target.closest(".waqt-strip-card")) {
       activeSelectedWaqtPopupId = null;
       renderWaqtTimeRangePopup(null);
     }
   });
+
 
   window.addEventListener("resize", () => {
     if (activeSelectedWaqtPopupId) {
@@ -3494,10 +3736,12 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
+
 // ============================================================================
 // STANDALONE THEME MANAGEMENT ENGINE (LIGHT / DARK PERSISTENCE & META SYNC)
 // ============================================================================
 const THEME_STORAGE_KEY = "SUNNAH_24_THEME_PREF_V1";
+
 
 function applyAppTheme(themeMode) {
   const cleanTheme = themeMode === "dark" ? "dark" : "light";
@@ -3517,6 +3761,7 @@ function applyAppTheme(themeMode) {
   return cleanTheme;
 }
 
+
 function initAppTheme() {
   let savedTheme = null;
   try {
@@ -3528,6 +3773,7 @@ function initAppTheme() {
       : document.documentElement.getAttribute("data-theme") || "light";
   return applyAppTheme(initialTheme);
 }
+
 
 // ============================================================================
 // UNIVERSAL ASR MADHAB TOGGLE ENGINE (HANAFI 2x SHADOW <-> STANDARD/SHAFI'I 1x SHADOW)
@@ -3542,15 +3788,19 @@ function getActiveMadhabMode(dateObj = new Date()) {
   return profile && profile.asrShadowFactor === 1 ? "standard" : "hanafi";
 }
 
+
 function syncMadhabToggleUI() {
   initAppTheme();
+
 
   const activeMode = getActiveMadhabMode(new Date());
   const btnEl = document.getElementById("madhab-toggle-btn");
   const iconEl = document.getElementById("madhab-toggle-icon");
   const labelEl = document.getElementById("madhab-toggle-label");
 
+
   if (!btnEl || !iconEl || !labelEl) return;
+
 
   btnEl.setAttribute("data-madhab", activeMode);
   if (activeMode === "hanafi") {
@@ -3576,16 +3826,19 @@ function syncMadhabToggleUI() {
   }
 }
 
+
 function applyMadhabPreference(mode, showFeedback = true) {
   const cleanMode = mode === "standard" ? "standard" : "hanafi";
   try {
     localStorage.setItem(MADHAB_STORAGE_KEY, cleanMode);
   } catch {}
 
+
   syncMadhabToggleUI();
   renderHeaderDatesAndPhase();
   renderHabits();
   renderDuas();
+
 
   if (showFeedback && typeof showTimeLockToast === "function") {
     const sched = computeSeasonalPrayerSchedule(new Date());
@@ -3596,9 +3849,11 @@ function applyMadhabPreference(mode, showFeedback = true) {
   }
 }
 
+
 document.addEventListener("DOMContentLoaded", () => {
   initAppTheme();
   syncMadhabToggleUI();
+
 
   document.querySelectorAll("[data-theme-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -3607,6 +3862,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (navigator.vibrate) navigator.vibrate(12);
     });
   });
+
 
   const madhabBtn = document.getElementById("madhab-toggle-btn");
   if (madhabBtn) {
@@ -3618,6 +3874,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   const langSwitcher = document.getElementById("lang-switcher");
   if (langSwitcher) {
     langSwitcher.addEventListener("change", () => {
@@ -3625,6 +3882,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
 
 // ============================================================================
 // FULL-BLEED STICKY MARGIN-BAR HEADER SCROLL ELEVATION GUARD
@@ -3639,6 +3897,7 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("scroll", syncHeaderScrollState, { passive: true });
   syncHeaderScrollState();
 });
+
 
 // ============================================================================
 // INTERACTIVE BANGLADESH DIVISION → DISTRICT (ALL 64 ZILAS) → UPAZILA/THANA
@@ -3668,11 +3927,13 @@ function getDefaultDhakaSelection() {
   };
 }
 
+
 function getEffectiveBdLocationSelection() {
   const saved = getSavedBdLocationSelection();
   if (saved) return saved;
   return getDefaultDhakaSelection();
 }
+
 
 function getLocalizedBdDivisionName(divObj, locale = appState.locale) {
   if (!divObj) return "";
@@ -3681,11 +3942,13 @@ function getLocalizedBdDivisionName(divObj, locale = appState.locale) {
   return divObj.name_bn;
 }
 
+
 function getLocalizedBdDistrictName(distObj, locale = appState.locale) {
   if (!distObj) return "";
   if (locale === "en" || locale === "ar") return distObj.name_en;
   return distObj.name_bn;
 }
+
 
 function getLocalizedUpazilaName(rawUpazila, locale = appState.locale) {
   if (!rawUpazila) return "";
@@ -3696,7 +3959,9 @@ function getLocalizedUpazilaName(rawUpazila, locale = appState.locale) {
   return rawUpazila.replace(/\s*\([^)]*\)/g, "").trim();
 }
 
+
 // BD Location selector styles are loaded directly from style.css
+
 
 function triggerFullWaqtAndLockRefresh(showToast = false) {
   if (typeof syncMadhabToggleUI === "function") syncMadhabToggleUI();
@@ -3704,6 +3969,7 @@ function triggerFullWaqtAndLockRefresh(showToast = false) {
   renderHabits();
   renderDuas();
   syncBdLocationBannerText();
+
 
   if (showToast && typeof showTimeLockToast === "function") {
     const activeLoc = getEffectiveBdLocationSelection();
@@ -3721,6 +3987,7 @@ function triggerFullWaqtAndLockRefresh(showToast = false) {
   }
 }
 
+
 function syncBdLocationBannerText() {
   const summaryLabelEl = document.getElementById("bd-loc-active-label");
   const coordsPillEl = document.getElementById("bd-loc-coords-pill");
@@ -3732,6 +3999,7 @@ function syncBdLocationBannerText() {
   const lblUpz = document.getElementById("bd-lbl-upazila");
   if (!summaryLabelEl) return;
 
+
   if (typeof getSavedGlobalOrBdLocation === "function") {
     const savedGlobal = getSavedGlobalOrBdLocation();
     if (savedGlobal && savedGlobal.countryCode && savedGlobal.countryCode !== "BD") {
@@ -3742,15 +4010,18 @@ function syncBdLocationBannerText() {
     }
   }
 
+
   const lang = appState.locale || "bn";
   const activeLoc = getEffectiveBdLocationSelection();
   const divObj = BD_GEO_HIERARCHY.find((d) => d.id === activeLoc.divisionId) || BD_GEO_HIERARCHY[0];
   const distObj = divObj.districts.find((z) => z.id === activeLoc.districtId) || divObj.districts[0];
 
+
   const isDefaultDhaka =
     activeLoc.divisionId === "dhaka" &&
     activeLoc.districtId === "dhaka" &&
     (!activeLoc.upazilaIndex || activeLoc.upazilaIndex === 0);
+
 
   if (isDefaultDhaka) {
     summaryLabelEl.textContent =
@@ -3769,6 +4040,7 @@ function syncBdLocationBannerText() {
       summaryLabelEl.textContent = `${upzShort}, ${distShort} ▾`;
     }
   }
+
 
   if (coordsPillEl) {
     coordsPillEl.textContent = `${localizeDigits(activeLoc.lat.toFixed(2), lang)}°N, ${localizeDigits(activeLoc.lon.toFixed(2), lang)}°E`;
@@ -3807,13 +4079,16 @@ function syncBdLocationBannerText() {
   }
 }
 
+
 function initBdLocationSelectorEngine() {
   // CSS is already cleanly loaded in style.css (avoiding duplicate <style> injection)
+
 
   // Ensure default Dhaka selection is initialized if no saved location exists yet
   if (!getSavedBdLocationSelection()) {
     saveBdLocationSelection(getDefaultDhakaSelection());
   }
+
 
   const toggleBtn = document.getElementById("bd-loc-toggle-btn");
   const panelEl = document.getElementById("bd-loc-cascading-panel");
@@ -3823,7 +4098,9 @@ function initBdLocationSelectorEngine() {
   const resetBtn = document.getElementById("bd-loc-reset-auto-btn");
   const doneBtn = document.getElementById("bd-loc-done-btn");
 
+
   if (!divSelect || !distSelect || !upzSelect) return;
+
 
   const populateDivisions = (selectedDivId) => {
     const lang = appState.locale || "bn";
@@ -3837,6 +4114,7 @@ function initBdLocationSelectorEngine() {
     });
   };
 
+
   const populateDistricts = (divisionId, selectedDistId) => {
     const lang = appState.locale || "bn";
     const divObj = BD_GEO_HIERARCHY.find((d) => d.id === divisionId) || BD_GEO_HIERARCHY[0];
@@ -3849,6 +4127,7 @@ function initBdLocationSelectorEngine() {
       distSelect.appendChild(opt);
     });
   };
+
 
   const populateUpazilas = (divisionId, districtId, selectedUpazila) => {
     const lang = appState.locale || "bn";
@@ -3867,11 +4146,13 @@ function initBdLocationSelectorEngine() {
     });
   };
 
+
   const persistCurrentDropdownSelection = (showToast = true) => {
     const divId = divSelect.value;
     const distId = distSelect.value;
     const upzName = upzSelect.value;
     const upzIdx = upzSelect.selectedIndex >= 0 ? upzSelect.selectedIndex : 0;
+
 
     const divObj = BD_GEO_HIERARCHY.find((d) => d.id === divId) || BD_GEO_HIERARCHY[0];
     const distObj = divObj.districts.find((z) => z.id === distId) || divObj.districts[0];
@@ -3880,6 +4161,7 @@ function initBdLocationSelectorEngine() {
       upzIdx,
       (distObj.upazilas || []).length
     );
+
 
     const payload = {
       divisionId: divObj.id,
@@ -3895,9 +4177,11 @@ function initBdLocationSelectorEngine() {
       updatedAt: Date.now()
     };
 
+
     saveBdLocationSelection(payload);
     triggerFullWaqtAndLockRefresh(showToast);
   };
+
 
   const syncDropdownsFromStorage = () => {
     const activeLoc = getEffectiveBdLocationSelection();
@@ -3905,14 +4189,17 @@ function initBdLocationSelectorEngine() {
     const defaultDistId = activeLoc.districtId || "dhaka";
     const defaultUpz = activeLoc.upazilaName || "";
 
+
     populateDivisions(defaultDivId);
     populateDistricts(defaultDivId, defaultDistId);
     populateUpazilas(defaultDivId, defaultDistId, defaultUpz);
     syncBdLocationBannerText();
   };
 
+
   syncDropdownsFromStorage();
   triggerFullWaqtAndLockRefresh(false);
+
 
   const closePopover = () => {
     if (panelEl && panelEl.classList.contains("is-open")) {
@@ -3920,6 +4207,7 @@ function initBdLocationSelectorEngine() {
       if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "false");
     }
   };
+
 
   if (toggleBtn && panelEl && !document.getElementById("s24-loc-modal-overlay")) {
     toggleBtn.addEventListener("click", (e) => {
@@ -3930,12 +4218,14 @@ function initBdLocationSelectorEngine() {
     });
   }
 
+
   if (doneBtn) {
     doneBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       closePopover();
     });
   }
+
 
   // Close popover when tapping outside
   document.addEventListener("click", (e) => {
@@ -3945,6 +4235,7 @@ function initBdLocationSelectorEngine() {
       closePopover();
     }
   });
+
 
   // 1. Selecting a Division immediately updates the Districts under that Division and its Upazilas
   divSelect.addEventListener("change", () => {
@@ -3956,6 +4247,7 @@ function initBdLocationSelectorEngine() {
     persistCurrentDropdownSelection(true);
   });
 
+
   // 2. Selecting a District immediately updates the Upazilas under that District
   distSelect.addEventListener("change", () => {
     const curDivId = divSelect.value;
@@ -3964,10 +4256,12 @@ function initBdLocationSelectorEngine() {
     persistCurrentDropdownSelection(true);
   });
 
+
   // 3. Selecting an Upazila immediately updates the micro-coordinates & prayer schedule
   upzSelect.addEventListener("change", () => {
     persistCurrentDropdownSelection(true);
   });
+
 
   // Reset button restores Dhaka Division -> Dhaka District -> Dhaka default
   if (resetBtn) {
@@ -3979,6 +4273,7 @@ function initBdLocationSelectorEngine() {
       closePopover();
     });
   }
+
 
   const langSwitcher = document.getElementById("lang-switcher");
   if (langSwitcher) {
@@ -3996,9 +4291,11 @@ function initBdLocationSelectorEngine() {
   }
 }
 
+
 document.addEventListener("DOMContentLoaded", () => {
   initBdLocationSelectorEngine();
 });
+
 
 function getSavedGlobalOrBdLocation() {
   try {
@@ -4013,6 +4310,7 @@ function getSavedGlobalOrBdLocation() {
   return getSavedBdLocationSelection();
 }
 
+
 function saveGlobalOrBdLocation(locObj) {
   try {
     localStorage.setItem(GLOBAL_SELECTED_LOC_STORAGE_KEY, JSON.stringify(locObj));
@@ -4023,6 +4321,7 @@ function saveGlobalOrBdLocation(locObj) {
     }
   } catch {}
 }
+
 
 function getActiveLocationShortLabel() {
   const saved = getSavedGlobalOrBdLocation();
@@ -4037,12 +4336,14 @@ function getActiveLocationShortLabel() {
   return saved.cityName || "Dhaka";
 }
 
+
 function updateHeaderLocationPillUI() {
   const labelEl = document.getElementById("bd-loc-active-label");
   if (!labelEl) return;
   const shortName = getActiveLocationShortLabel();
   labelEl.textContent = `${shortName} ▾`;
 }
+
 
 function initMuslimBanglaSearchLocationModal() {
   const triggerBtn = document.getElementById("bd-loc-toggle-btn");
@@ -4056,18 +4357,23 @@ function initMuslimBanglaSearchLocationModal() {
   const searchInput = document.getElementById("s24-loc-search-input");
   const listContainer = document.getElementById("s24-loc-list-container");
 
+
   if (!triggerBtn || !overlay) return;
+
 
   let currentStep = "country"; // "country" | "bd-district" | "bd-upazila" | "global-city"
   let selectedCountry = null;
   let selectedBdDistrict = null;
 
+
   updateHeaderLocationPillUI();
+
 
   function closeLocModal() {
     overlay.classList.add("hidden");
     triggerBtn.setAttribute("aria-expanded", "false");
   }
+
 
   function applyChosenLocation(locPayload) {
     saveGlobalOrBdLocation(locPayload);
@@ -4085,9 +4391,11 @@ function initMuslimBanglaSearchLocationModal() {
     );
   }
 
+
   function renderCurrentList(filterText = "") {
     const q = filterText.trim().toLowerCase();
     listContainer.innerHTML = "";
+
 
     // STEP 1: Country List (Active Country Pinned First, rest Alphabetical)
     if (currentStep === "country") {
@@ -4095,14 +4403,17 @@ function initMuslimBanglaSearchLocationModal() {
       titleEl.textContent =
         appState.locale === "en" ? "Select Country" : appState.locale === "ar" ? "اختر الدولة" : "দেশ শনাক্ত করুন";
 
+
       const saved = getSavedGlobalOrBdLocation();
       const activeCountryCode = saved?.countryCode || "BD";
+
 
       const sortedCountries = [...GLOBAL_COUNTRIES_DIRECTORY].sort((a, b) => {
         if (a.code === activeCountryCode) return -1;
         if (b.code === activeCountryCode) return 1;
         return a.name.localeCompare(b.name);
       });
+
 
       sortedCountries
         .filter((c) => !q || c.name.toLowerCase().includes(q))
@@ -4122,10 +4433,12 @@ function initMuslimBanglaSearchLocationModal() {
       return;
     }
 
+
     // STEP 2A: Bangladesh -> All 64 Districts (সকল ৬৪ জেলা)
     if (currentStep === "bd-district") {
       backBtn.classList.remove("hidden");
       titleEl.textContent = "Bangladesh";
+
 
       const allDistricts = [];
       BD_GEO_HIERARCHY.forEach((div) => {
@@ -4133,6 +4446,7 @@ function initMuslimBanglaSearchLocationModal() {
           allDistricts.push({ ...dist, divisionId: div.id });
         });
       });
+
 
       allDistricts
         .filter((d) => !q || d.name_bn.toLowerCase().includes(q) || d.name_en.toLowerCase().includes(q))
@@ -4152,10 +4466,12 @@ function initMuslimBanglaSearchLocationModal() {
       return;
     }
 
+
     // STEP 2B: Bangladesh -> Selected District's Upazilas/Thanas
     if (currentStep === "bd-upazila" && selectedBdDistrict) {
       backBtn.classList.remove("hidden");
       titleEl.textContent = appState.locale === "en" ? selectedBdDistrict.name_en : selectedBdDistrict.name_bn;
+
 
       const upazilas = selectedBdDistrict.upazilas || [];
       upazilas
@@ -4194,10 +4510,12 @@ function initMuslimBanglaSearchLocationModal() {
       return;
     }
 
+
     // STEP 2C: Global Country -> Cities
     if (currentStep === "global-city" && selectedCountry) {
       backBtn.classList.remove("hidden");
       titleEl.textContent = selectedCountry.name;
+
 
       (selectedCountry.cities || [])
         .filter((city) => !q || city.name.toLowerCase().includes(q))
@@ -4227,6 +4545,7 @@ function initMuslimBanglaSearchLocationModal() {
     }
   }
 
+
   // 1. Clicking Header Pill opens the "অবস্থান অনুসন্ধান করুন" prompt card with localized labels
   triggerBtn.addEventListener("click", () => {
     const mainTxtEl = document.getElementById("s24-loc-trigger-main-text");
@@ -4254,6 +4573,7 @@ function initMuslimBanglaSearchLocationModal() {
     if (typeof pushAppHistoryState === "function") pushAppHistoryState("loc-modal");
   });
 
+
   // 2. Clicking "অবস্থান অনুসন্ধান করুন" opens the Country/City/District Picker
   if (openSearchBtn) {
     openSearchBtn.addEventListener("click", () => {
@@ -4266,6 +4586,7 @@ function initMuslimBanglaSearchLocationModal() {
     });
   }
 
+
   // 3. Back Button inside Picker Header
   backBtn.addEventListener("click", () => {
     searchInput.value = "";
@@ -4277,10 +4598,12 @@ function initMuslimBanglaSearchLocationModal() {
     renderCurrentList("");
   });
 
+
   // 4. Live Search Filter
   searchInput.addEventListener("input", (e) => {
     renderCurrentList(e.target.value);
   });
+
 
   // 5. Close Modal on ✕ or Backdrop Tap
   closeBtn.addEventListener("click", closeLocModal);
@@ -4289,9 +4612,11 @@ function initMuslimBanglaSearchLocationModal() {
   });
 }
 
+
 document.addEventListener("DOMContentLoaded", () => {
   initMuslimBanglaSearchLocationModal();
 });
+
 
 // ============================================================================
 // GOOGLE MATERIAL 3 FULL-SCREEN MASTER SECTION & EXTENSIBLE HUB ENGINE (v5.0)
@@ -4303,6 +4628,7 @@ document.addEventListener("DOMContentLoaded", () => {
 // - Exposes window.Sunnah24SectionEngine for registering future independent
 //   sections or sub-sections dynamically.
 // ============================================================================
+
 
 const MASTER_SECTION_REGISTRY = {
   "sec-tahajjud_fajr": {
@@ -4640,6 +4966,7 @@ const MASTER_SECTION_REGISTRY = {
   }
 };
 
+
 function applyCornerPillState(badgeEl, doneCount, totalCount) {
   if (!badgeEl) return;
   badgeEl.classList.remove(
@@ -4651,6 +4978,7 @@ function applyCornerPillState(badgeEl, doneCount, totalCount) {
   const parentCard = badgeEl.closest(".section-launcher-card");
   if (parentCard) parentCard.classList.remove("card-state-complete");
 
+
   if (totalCount > 0 && doneCount >= totalCount) {
     badgeEl.classList.add("pill-state-complete");
     if (parentCard) parentCard.classList.add("card-state-complete");
@@ -4660,6 +4988,7 @@ function applyCornerPillState(badgeEl, doneCount, totalCount) {
     badgeEl.classList.add("pill-state-zero");
   }
 }
+
 
 function syncMasterSectionsLiveProgress() {
   const now = new Date();
@@ -4675,8 +5004,10 @@ function syncMasterSectionsLiveProgress() {
     "character_social"
   ];
 
+
   let totalHabitsAllPhases = 0;
   let totalDoneAllPhases = 0;
+
 
   phaseKeys.forEach((pKey) => {
     const phaseHabits = allHabits.filter((h) => h.phase === pKey);
@@ -4684,6 +5015,7 @@ function syncMasterSectionsLiveProgress() {
     const done = phaseHabits.filter((h) => isHabitCompletedInActiveCycle(h, now)).length;
     totalHabitsAllPhases += total;
     totalDoneAllPhases += done;
+
 
     const badgeEl = document.getElementById(`badge-count-${pKey}`);
     if (badgeEl) {
@@ -4694,6 +5026,7 @@ function syncMasterSectionsLiveProgress() {
       applyCornerPillState(badgeEl, done, total);
     }
   });
+
 
   // Sync Unified Hub Header Summary Pill ("১২/৩২ সুন্নাহ সম্পন্ন")
   const hubSummaryPillEl = document.getElementById("sections-hub-summary-pill");
@@ -4711,11 +5044,11 @@ function syncMasterSectionsLiveProgress() {
     hubSummaryPillEl.classList.toggle("all-completed", isAllComplete);
   }
 
-  // Sync Masnoon Adhkar launcher card progress (3-state color-coded pill)
+
+  // Sync Masnoon Adhkar launcher card progress (3-state color-coded pill, session-aware)
   const todayKey = getTodayKey();
-  const completedDuas = (appState.duaCompletionsByDate && appState.duaCompletionsByDate[todayKey]) || [];
-  const totalDuas = SUNNAH_24_DUAS.length;
-  const doneDuas = completedDuas.length;
+  const { done: doneDuas, total: totalDuas } = getActiveSessionDuasStats(now, todayKey);
+
 
   const adhkarBadgeEl = document.getElementById("badge-count-adhkar");
   if (adhkarBadgeEl) {
@@ -4728,6 +5061,7 @@ function syncMasterSectionsLiveProgress() {
     applyCornerPillState(adhkarBadgeEl, doneDuas, totalDuas);
   }
 
+
   // Sync Tasbih launcher card badge (Micro-icon prefix for instant recognition)
   const tasbihBadgeEl = document.getElementById("badge-count-tasbih");
   if (tasbihBadgeEl) {
@@ -4735,6 +5069,7 @@ function syncMasterSectionsLiveProgress() {
     tasbihBadgeEl.classList.add("pill-state-utility");
     tasbihBadgeEl.textContent = `📿 ${localizeDigits(appState.lifetimeDhikr || 0, lang)}`;
   }
+
 
   // Sync Personal Custom Habit launcher card badge
   const customHabitBadgeEl = document.getElementById("badge-count-custom_habit");
@@ -4751,6 +5086,7 @@ function syncMasterSectionsLiveProgress() {
         : `➕ ${countStr}টি`;
   }
 
+
   // Sync SHA-256 Crypto Vault launcher card badge
   const cryptoVaultBadgeEl = document.getElementById("badge-count-crypto_vault");
   if (cryptoVaultBadgeEl) {
@@ -4759,6 +5095,7 @@ function syncMasterSectionsLiveProgress() {
     cryptoVaultBadgeEl.textContent =
       lang === "ar" ? "🛡️ آمن" : lang === "en" ? "🛡️ Secured" : "🛡️ সুরক্ষিত";
   }
+
 
   // Sync Vault & Analytics launcher card badge
   const vaultBadgeEl = document.getElementById("badge-count-vault");
@@ -4777,15 +5114,18 @@ function syncMasterSectionsLiveProgress() {
         : `🔥 ${daysStr} দিন`;
   }
 
+
   // Sync Active Master Topbar & Phase Banner if a Master Section is currently open
   if (activeMasterSectionId && MASTER_SECTION_REGISTRY[activeMasterSectionId]) {
     updateActiveMasterHeaderUI(activeMasterSectionId);
   }
 }
 
+
 function updateActiveMasterHeaderUI(sectionId) {
   const meta = MASTER_SECTION_REGISTRY[sectionId];
   if (!meta) return;
+
 
   const now = new Date();
   const lang = appState.locale || "bn";
@@ -4794,9 +5134,11 @@ function updateActiveMasterHeaderUI(sectionId) {
   const subEl = document.getElementById("master-active-subtitle");
   const badgeEl = document.getElementById("master-active-badge");
 
+
   if (logoEl && meta.logoHtml) logoEl.innerHTML = meta.logoHtml;
   if (titleEl) titleEl.textContent = meta.customTitle || t(meta.titleKey);
   if (subEl) subEl.textContent = meta.customDesc || t(meta.descKey);
+
 
   if (meta.type === "habit-phase") {
     const phaseHabits = getAllHabits().filter((h) => h.phase === meta.phaseKey);
@@ -4804,15 +5146,19 @@ function updateActiveMasterHeaderUI(sectionId) {
     const done = phaseHabits.filter((h) => isHabitCompletedInActiveCycle(h, now)).length;
     const pct = total > 0 ? Math.round((done / total) * 100) : 0;
 
+
     if (badgeEl) {
       badgeEl.textContent = `${localizeDigits(done, lang)}/${localizeDigits(total, lang)}`;
     }
 
+
     const phaseHeadlineEl = document.getElementById("master-phase-headline");
     if (phaseHeadlineEl) phaseHeadlineEl.textContent = meta.customTitle || t(meta.titleKey);
 
+
     const phaseScoreEl = document.getElementById("master-phase-score-pill");
     if (phaseScoreEl) phaseScoreEl.textContent = `${localizeDigits(pct, lang)}%`;
+
 
     const countLblEl = document.getElementById("filter-count-label");
     if (countLblEl) {
@@ -4825,8 +5171,7 @@ function updateActiveMasterHeaderUI(sectionId) {
     }
   } else if (sectionId === "sec-adhkar") {
     const todayKey = getTodayKey();
-    const doneDuas = ((appState.duaCompletionsByDate && appState.duaCompletionsByDate[todayKey]) || []).length;
-    const totalDuas = SUNNAH_24_DUAS.length;
+    const { done: doneDuas, total: totalDuas } = getActiveSessionDuasStats(now, todayKey);
     if (badgeEl) {
       badgeEl.textContent = `${localizeDigits(doneDuas, lang)}/${localizeDigits(totalDuas, lang)}`;
     }
@@ -4854,21 +5199,26 @@ function updateActiveMasterHeaderUI(sectionId) {
   }
 }
 
+
 function openMasterSection(sectionId, recordHistory = true) {
   const meta = MASTER_SECTION_REGISTRY[sectionId];
   if (!meta) return;
 
+
   const homeView = document.getElementById("home-dashboard-view");
   const masterView = document.getElementById("master-section-view");
   if (!homeView || !masterView) return;
+
 
   // Save Home scroll position before leaving Home Dashboard
   if (!activeMasterSectionId) {
     homeDashboardScrollY = window.scrollY || window.pageYOffset || 0;
   }
 
+
   activeMasterSectionId = sectionId;
   document.body.setAttribute("data-active-view", sectionId);
+
 
   // Hide Home Dashboard completely & show Full-Screen Master View
   homeView.style.display = "";
@@ -4876,19 +5226,23 @@ function openMasterSection(sectionId, recordHistory = true) {
   homeView.classList.add("hidden");
   masterView.classList.remove("hidden");
 
+
   // Hide all master panels first
   document.querySelectorAll("#master-section-view .master-screen-panel").forEach((p) => {
     p.classList.add("hidden");
   });
+
 
   if (meta.type === "habit-phase") {
     activePhase = meta.phaseKey;
     const habitPanel = document.getElementById("master-panel-habit-phase");
     if (habitPanel) habitPanel.classList.remove("hidden");
 
+
     document.querySelectorAll(".master-phase-switcher .chip").forEach((c) => {
       c.classList.toggle("active", c.getAttribute("data-phase") === meta.phaseKey);
     });
+
 
     renderHabits();
   } else {
@@ -4908,11 +5262,14 @@ function openMasterSection(sectionId, recordHistory = true) {
     }
   }
 
+
   updateActiveMasterHeaderUI(sectionId);
+
 
   if (recordHistory && typeof pushAppHistoryState === "function") {
     pushAppHistoryState("master-" + sectionId);
   }
+
 
   if (navigator.vibrate) navigator.vibrate(12);
   if ((window.scrollY || window.pageYOffset || 0) !== 0) {
@@ -4920,23 +5277,30 @@ function openMasterSection(sectionId, recordHistory = true) {
   }
 }
 
+
 function closeMasterSectionToHome() {
   const homeView = document.getElementById("home-dashboard-view");
   const masterView = document.getElementById("master-section-view");
   if (!homeView || !masterView) return;
 
+
   activeMasterSectionId = null;
   document.body.setAttribute("data-active-view", "home");
+
 
   masterView.classList.add("hidden");
   homeView.classList.remove("hidden");
 
+
   syncMasterSectionsLiveProgress();
+
 
   window.scrollTo(0, homeDashboardScrollY || 0);
 }
 
+
 // Superseded legacy handleSunnahBackNavigation #2 consolidated into unified LIFO modal & view handler
+
 
 // Public Extensible API for registering future independent sections or sub-sections
 window.Sunnah24SectionEngine = {
@@ -4953,6 +5317,7 @@ window.Sunnah24SectionEngine = {
       customDesc: subtitle,
       logoHtml: logoSvg || "✨"
     };
+
 
     const gridSlot = document.getElementById("custom-independent-sections-slot");
     if (gridSlot) {
@@ -4973,6 +5338,7 @@ window.Sunnah24SectionEngine = {
       gridSlot.appendChild(cardBtn);
     }
 
+
     const panelsSlot = document.getElementById("extensible-master-panels-slot");
     if (panelsSlot) {
       const mainEl = document.createElement("main");
@@ -4992,6 +5358,7 @@ window.Sunnah24SectionEngine = {
   }
 };
 
+
 const PHASE_KEY_TO_TITLE_I18N = deepFreeze({
   tahajjud_fajr: "phase_tahajjud",
   duha_work: "phase_duha",
@@ -5002,21 +5369,26 @@ const PHASE_KEY_TO_TITLE_I18N = deepFreeze({
   character_social: "phase_character"
 });
 
+
 function getPhaseLocalizedName(phaseKey) {
   const i18nKey = PHASE_KEY_TO_TITLE_I18N[phaseKey] || "phase_tahajjud";
   return t(i18nKey);
 }
 
+
 let lastAddedCustomHabitPhase = "tahajjud_fajr";
+
 
 function showCustomHabitAddedModal(habitObj) {
   const modalEl = document.getElementById("custom-habit-added-modal");
   if (!modalEl || !habitObj) return;
 
+
   const phaseKey = habitObj.phase || "tahajjud_fajr";
   lastAddedCustomHabitPhase = phaseKey;
   const sectionName = getPhaseLocalizedName(phaseKey);
   const habitTitle = getHabitTitle(habitObj);
+
 
   const titleEl = document.getElementById("custom-added-modal-title");
   const chipEl = document.getElementById("custom-added-modal-phase-chip");
@@ -5024,6 +5396,7 @@ function showCustomHabitAddedModal(habitObj) {
   const msgEl = document.getElementById("custom-added-modal-msg");
   const gotoBtn = document.getElementById("custom-added-goto-section-btn");
   const closeBtn = document.getElementById("custom-added-close-btn");
+
 
   if (titleEl) titleEl.textContent = t("popup_added_title");
   if (chipEl) chipEl.textContent = `🕌 ${sectionName}`;
@@ -5041,6 +5414,7 @@ function showCustomHabitAddedModal(habitObj) {
     closeBtn.textContent = t("popup_ok_btn");
   }
 
+
   modalEl.classList.remove("hidden");
   if (navigator.vibrate) navigator.vibrate([25, 45, 30]);
   if (typeof pushAppHistoryState === "function") {
@@ -5048,13 +5422,16 @@ function showCustomHabitAddedModal(habitObj) {
   }
 }
 
+
 function renderCustomHabitsManageList() {
   const listEl = document.getElementById("custom-habits-manage-list");
   const totalPillEl = document.getElementById("custom-habits-total-pill");
   if (!listEl) return;
 
+
   const lang = appState.locale || "bn";
   const customList = Array.isArray(appState.customHabits) ? appState.customHabits : [];
+
 
   if (totalPillEl) {
     const countStr = localizeDigits(customList.length, lang);
@@ -5066,10 +5443,12 @@ function renderCustomHabitsManageList() {
         : `${countStr}টি আমল`;
   }
 
+
   if (customList.length === 0) {
     listEl.innerHTML = `<p class="muted" style="text-align:center;padding:10px 4px;">${t("custom_list_empty")}</p>`;
     return;
   }
+
 
   const now = new Date();
   listEl.innerHTML = "";
@@ -5077,6 +5456,7 @@ function renderCustomHabitsManageList() {
     const sectionName = getPhaseLocalizedName(habit.phase);
     const isDone = isHabitCompletedInActiveCycle(habit, now);
     const iconMeta = getHabitIconMeta(habit);
+
 
     const item = document.createElement("div");
     item.className = `habit-item ${isDone ? "completed" : ""}`;
@@ -5105,16 +5485,19 @@ function renderCustomHabitsManageList() {
   });
 }
 
+
 document.addEventListener("DOMContentLoaded", () => {
   const customAddedModal = document.getElementById("custom-habit-added-modal");
   const gotoSecBtn = document.getElementById("custom-added-goto-section-btn");
   const closeAddedBtn = document.getElementById("custom-added-close-btn");
+
 
   if (closeAddedBtn && customAddedModal) {
     closeAddedBtn.addEventListener("click", () => {
       customAddedModal.classList.add("hidden");
     });
   }
+
 
   if (gotoSecBtn && customAddedModal) {
     gotoSecBtn.addEventListener("click", () => {
@@ -5126,6 +5509,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   if (customAddedModal) {
     customAddedModal.addEventListener("click", (e) => {
       if (e.target === customAddedModal) {
@@ -5133,6 +5517,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
+
 
   const customManageListEl = document.getElementById("custom-habits-manage-list");
   if (customManageListEl) {
@@ -5146,8 +5531,10 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   renderCustomHabitsManageList();
 });
+
 
 document.addEventListener("DOMContentLoaded", () => {
   // 1. Click on any Section Card in the Home Master Launcher Grid
@@ -5163,6 +5550,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   // 1B. Click on any Section Card in the 10-Section Tibb-an-Nabawi & Health Grid
   const tibbSectionsGrid = document.getElementById("tibb-health-sections-grid");
   if (tibbSectionsGrid) {
@@ -5176,6 +5564,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   // Allow tapping top-left App Brand Logo/Title to return to Home Dashboard from any Master Section
   const headerLeftEl = document.querySelector(".header-left");
   if (headerLeftEl) {
@@ -5188,6 +5577,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   // 3. Click on Quick Phase Switcher Chips inside Master Habit Phase View
   document.querySelectorAll(".master-phase-switcher .chip").forEach((chip) => {
     chip.addEventListener("click", () => {
@@ -5197,6 +5587,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   });
+
 
   // 4. Keep Master Topbar Tasbih Counter in sync when tapping Tasbih ring
   const tapAreaEl = document.getElementById("tasbih-tap-area");
@@ -5209,11 +5600,13 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   // Initial sync of all 10 section cards on Home Grid
   setTimeout(() => {
     syncMasterSectionsLiveProgress();
   }, 60);
 });
+
 
 // ============================================================================
 // V8.0 FULL LIFO TAB/VIEW HISTORY STACK & STRICT HOME-PAGE-ONLY EXIT ENGINE
@@ -5235,6 +5628,7 @@ let isTibbGridPageOpen = false;
 let tibbGridScrollY = 0;
 let masterSectionOriginPage = "home"; // "home" | "grid" | "tibb-grid"
 
+
 // LIFO Tab & View History Stack: Always starts anchored at "home"
 // View IDs: "home" | "tibb-grid" | "grid" | "tibb-01-ideology" .. "tibb-10-avoidance" |
 //           "sec-tahajjud_fajr" .. "sec-crypto_vault"
@@ -5245,12 +5639,14 @@ const s24ViewScrollPositions = {
   "tibb-grid": 0
 };
 
+
 function getCurrentActiveViewId() {
   if (activeMasterSectionId) return activeMasterSectionId;
   if (isTibbGridPageOpen) return "tibb-grid";
   if (isSunnahGridPageOpen) return "grid";
   return "home";
 }
+
 
 function saveCurrentActiveViewScrollPosition() {
   const curId = getCurrentActiveViewId();
@@ -5261,14 +5657,17 @@ function saveCurrentActiveViewScrollPosition() {
   if (curId === "tibb-grid") tibbGridScrollY = y;
 }
 
+
 function recordViewTransitionInStack(targetViewId) {
   if (!targetViewId) return;
   saveCurrentActiveViewScrollPosition();
+
 
   // Ensure "home" is always at the bottom of the stack so the user ALWAYS lands on Home before exiting
   if (s24ViewHistoryStack.length === 0 || s24ViewHistoryStack[0] !== "home") {
     s24ViewHistoryStack.unshift("home");
   }
+
 
   const topView = s24ViewHistoryStack[s24ViewHistoryStack.length - 1];
   if (topView !== targetViewId) {
@@ -5279,8 +5678,10 @@ function recordViewTransitionInStack(targetViewId) {
   }
 }
 
+
 function syncSettingsAndBottomNavLocalization() {
   const lang = (appState && appState.locale) || "bn";
+
 
   // Settings Modal Labels
   const modalTitle = document.getElementById("s24-settings-modal-title");
@@ -5288,6 +5689,7 @@ function syncSettingsAndBottomNavLocalization() {
   const madhabLbl = document.getElementById("s24-settings-madhab-lbl");
   const madhabSub = document.getElementById("s24-settings-madhab-sub");
   const doneBtn = document.getElementById("s24-settings-done-btn");
+
 
   if (modalTitle) {
     modalTitle.textContent =
@@ -5325,12 +5727,14 @@ function syncSettingsAndBottomNavLocalization() {
     doneBtn.textContent = t("popup_ok_btn");
   }
 
+
   // Bottom Navigation Bar Labels (Home, Health Guide, Sunnah Grid [Middle], Tasbeeh, Stats)
   const bHome = document.getElementById("bnav-lbl-home");
   const bTibb = document.getElementById("bnav-lbl-tibb");
   const bGrid = document.getElementById("bnav-lbl-grid");
   const bTasbih = document.getElementById("bnav-lbl-tasbih");
   const bStats = document.getElementById("bnav-lbl-stats");
+
 
   if (bHome) {
     bHome.textContent =
@@ -5353,17 +5757,20 @@ function syncSettingsAndBottomNavLocalization() {
       lang === "ar" ? "الإحصائيات" : lang === "en" ? "Stats" : "পরিসংখ্যান";
   }
 
+
   // Ensure any residual crescent badge inside the date card stays removed
   document.querySelectorAll(".lunar-ponjika-card .crescent-badge").forEach((el) => {
     el.remove();
   });
 }
 
+
 function setBottomNavActiveTab(tabKey) {
   document.querySelectorAll("#s24-bottom-nav .s24-bnav-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.getAttribute("data-bnav") === tabKey);
   });
 }
+
 
 function syncBottomNavWithCurrentView() {
   if (!activeMasterSectionId) {
@@ -5387,6 +5794,7 @@ function syncBottomNavWithCurrentView() {
   }
 }
 
+
 // Open the Independent Health Guide Grid Page (#tibb-grid-view)
 function openTibbGridPage(recordHistory = true, restoreScroll = false) {
   const homeView = document.getElementById("home-dashboard-view");
@@ -5395,16 +5803,19 @@ function openTibbGridPage(recordHistory = true, restoreScroll = false) {
   const masterView = document.getElementById("master-section-view");
   if (!homeView || !tibbView || !gridView || !masterView) return;
 
+
   if (recordHistory) {
     recordViewTransitionInStack("tibb-grid");
   } else {
     saveCurrentActiveViewScrollPosition();
   }
 
+
   activeMasterSectionId = null;
   isSunnahGridPageOpen = false;
   isTibbGridPageOpen = true;
   document.body.setAttribute("data-active-view", "tibb-grid");
+
 
   // Clear any inline display override so .hidden works deterministically
   homeView.style.display = "";
@@ -5412,21 +5823,25 @@ function openTibbGridPage(recordHistory = true, restoreScroll = false) {
   masterView.style.display = "";
   tibbView.style.display = "";
 
+
   homeView.classList.add("hidden");
   gridView.classList.add("hidden");
   masterView.classList.add("hidden");
   tibbView.classList.remove("hidden");
+
 
   if (typeof syncMasterSectionsLiveProgress === "function") {
     syncMasterSectionsLiveProgress();
   }
   setBottomNavActiveTab("tibb");
 
+
   const targetY = restoreScroll ? (s24ViewScrollPositions["tibb-grid"] || tibbGridScrollY || 0) : 0;
   if ((window.scrollY || window.pageYOffset || 0) !== targetY) {
     window.scrollTo(0, targetY);
   }
 }
+
 
 // Open the Independent Sunnah Grid Page (#sunnah-grid-view)
 function openSunnahGridPage(recordHistory = true, restoreScroll = false) {
@@ -5436,37 +5851,44 @@ function openSunnahGridPage(recordHistory = true, restoreScroll = false) {
   const masterView = document.getElementById("master-section-view");
   if (!homeView || !gridView || !masterView) return;
 
+
   if (recordHistory) {
     recordViewTransitionInStack("grid");
   } else {
     saveCurrentActiveViewScrollPosition();
   }
 
+
   activeMasterSectionId = null;
   isTibbGridPageOpen = false;
   isSunnahGridPageOpen = true;
   document.body.setAttribute("data-active-view", "sunnah-grid");
+
 
   homeView.style.display = "";
   gridView.style.display = "";
   masterView.style.display = "";
   if (tibbView) tibbView.style.display = "";
 
+
   homeView.classList.add("hidden");
   if (tibbView) tibbView.classList.add("hidden");
   masterView.classList.add("hidden");
   gridView.classList.remove("hidden");
+
 
   if (typeof syncMasterSectionsLiveProgress === "function") {
     syncMasterSectionsLiveProgress();
   }
   setBottomNavActiveTab("grid");
 
+
   const targetY = restoreScroll ? (s24ViewScrollPositions.grid || sunnahGridScrollY || 0) : 0;
   if ((window.scrollY || window.pageYOffset || 0) !== targetY) {
     window.scrollTo(0, targetY);
   }
 }
+
 
 // Open the Independent Home Page (#home-dashboard-view)
 function openHomeDashboardPage(restoreScroll = true, recordHistory = false) {
@@ -5476,26 +5898,31 @@ function openHomeDashboardPage(restoreScroll = true, recordHistory = false) {
   const masterView = document.getElementById("master-section-view");
   if (!homeView || !gridView || !masterView) return;
 
+
   if (recordHistory) {
     recordViewTransitionInStack("home");
   } else {
     saveCurrentActiveViewScrollPosition();
   }
 
+
   activeMasterSectionId = null;
   isSunnahGridPageOpen = false;
   isTibbGridPageOpen = false;
   document.body.setAttribute("data-active-view", "home");
+
 
   homeView.style.display = "";
   gridView.style.display = "";
   masterView.style.display = "";
   if (tibbView) tibbView.style.display = "";
 
+
   if (tibbView) tibbView.classList.add("hidden");
   gridView.classList.add("hidden");
   masterView.classList.add("hidden");
   homeView.classList.remove("hidden");
+
 
   if (typeof syncMasterSectionsLiveProgress === "function") {
     syncMasterSectionsLiveProgress();
@@ -5503,11 +5930,13 @@ function openHomeDashboardPage(restoreScroll = true, recordHistory = false) {
   setBottomNavActiveTab("home");
   syncHomeExpandedBreathingSpace();
 
+
   const targetY = restoreScroll ? (s24ViewScrollPositions.home || homeDashboardScrollY || 0) : 0;
   if ((window.scrollY || window.pageYOffset || 0) !== targetY) {
     window.scrollTo(0, targetY);
   }
 }
+
 
 // Smoothly adjusts Home Page bottom breathing space & viewport scroll when 5-Waqt Popup
 // or Prohibited Salah Accordion expands so the user never feels cramped at the bottom
@@ -5515,15 +5944,18 @@ function syncHomeExpandedBreathingSpace(expandedElement = null) {
   const popupWrap = document.getElementById("waqt-range-popup-wrap");
   const prohibitedCard = document.getElementById("prohibited-salah-card");
 
+
   const isPopupOpen = Boolean(popupWrap && !popupWrap.classList.contains("hidden"));
   const isProhibitedOpen = Boolean(
     prohibitedCard && !prohibitedCard.classList.contains("is-collapsed")
   );
 
+
   document.body.classList.toggle(
     "home-popup-expanded",
     isPopupOpen || isProhibitedOpen
   );
+
 
   if (
     expandedElement &&
@@ -5539,6 +5971,7 @@ function syncHomeExpandedBreathingSpace(expandedElement = null) {
         : 68;
       const visibleBottomLimit = window.innerHeight - navHeight - 10;
 
+
       if (rect.bottom > visibleBottomLimit) {
         const delta = rect.bottom - visibleBottomLimit + 10;
         window.scrollBy({ top: delta, behavior: "smooth" });
@@ -5547,8 +5980,10 @@ function syncHomeExpandedBreathingSpace(expandedElement = null) {
   }
 }
 
+
 document.addEventListener("DOMContentLoaded", () => {
   syncSettingsAndBottomNavLocalization();
+
 
   // Re-sync localized labels whenever language switcher changes
   const langSwitcherEl = document.getElementById("lang-switcher");
@@ -5558,11 +5993,13 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   // 1. Settings & Preferences Modal Drawer Open / Close Logic
   const settingsOpenBtn = document.getElementById("s24-settings-open-btn");
   const settingsModal = document.getElementById("s24-settings-modal");
   const settingsCloseBtn = document.getElementById("s24-settings-close-btn");
   const settingsDoneBtn = document.getElementById("s24-settings-done-btn");
+
 
   const openSettingsModal = () => {
     if (!settingsModal) return;
@@ -5578,11 +6015,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (typeof pushAppHistoryState === "function") pushAppHistoryState("settings-modal");
   };
 
+
   const closeSettingsModal = () => {
     if (!settingsModal) return;
     settingsModal.classList.add("hidden");
     if (settingsOpenBtn) settingsOpenBtn.setAttribute("aria-expanded", "false");
   };
+
 
   if (settingsOpenBtn) {
     settingsOpenBtn.addEventListener("click", (e) => {
@@ -5604,6 +6043,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   // 2. Sticky 4-Tab Bottom Navigation Bar Click Routing (Home, Sunnah Grid, Tasbeeh, Stats)
   // Every tab click records in `s24ViewHistoryStack` so pressing Back always returns to the previous tab!
   const bottomNav = document.getElementById("s24-bottom-nav");
@@ -5614,7 +6054,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const target = btn.getAttribute("data-bnav");
       if (navigator.vibrate) navigator.vibrate(10);
 
+
       const currentViewId = getCurrentActiveViewId();
+
 
       if (target === "home") {
         if (currentViewId === "home") {
@@ -5652,6 +6094,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   // Allow tapping top-left App Brand Logo/Title to return to Home Page from any tab/view
   const headerLeftEl = document.querySelector(".header-left");
   if (headerLeftEl) {
@@ -5664,6 +6107,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }, true);
   }
+
 
   // 3. Auto-adjust Home Page when 5-Waqt Popup or Prohibited Salah Accordion expands
   if (typeof renderWaqtTimeRangePopup === "function") {
@@ -5679,6 +6123,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   }
 
+
   const prohibitedBtn = document.getElementById("prohibited-toggle-btn");
   const prohibitedCard = document.getElementById("prohibited-salah-card");
   if (prohibitedBtn && prohibitedCard) {
@@ -5690,6 +6135,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   // 4. Wrap openMasterSection and closeMasterSectionToHome so every Master Section transition
   // is tracked in `s24ViewHistoryStack` and restores scroll position when navigating back
   const origOpenMasterSection = openMasterSection;
@@ -5697,20 +6143,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const gridView = document.getElementById("sunnah-grid-view");
     const tibbView = document.getElementById("tibb-grid-view");
 
+
     if (recordHistory) {
       recordViewTransitionInStack(sectionId);
     } else {
       saveCurrentActiveViewScrollPosition();
     }
 
+
     isSunnahGridPageOpen = false;
     isTibbGridPageOpen = false;
     if (gridView) gridView.classList.add("hidden");
     if (tibbView) tibbView.classList.add("hidden");
 
+
     // Pass recordHistory=false to origOpenMasterSection because recordViewTransitionInStack already pushed history
     origOpenMasterSection(sectionId, false);
     syncBottomNavWithCurrentView();
+
 
     if (restoreScroll && s24ViewScrollPositions[sectionId] > 0) {
       window.scrollTo(0, s24ViewScrollPositions[sectionId]);
@@ -5719,6 +6169,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (window.Sunnah24SectionEngine) {
     window.Sunnah24SectionEngine.openSection = openMasterSection;
   }
+
 
   const origCloseMasterSectionToHome = closeMasterSectionToHome;
   closeMasterSectionToHome = function () {
@@ -5735,6 +6186,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (window.Sunnah24SectionEngine) {
     window.Sunnah24SectionEngine.backToHome = closeMasterSectionToHome;
   }
+
 
   // Helper to navigate directly to any view ID from `s24ViewHistoryStack` without re-pushing to stack
   const navigateToStackView = (targetViewId) => {
@@ -5757,6 +6209,7 @@ document.addEventListener("DOMContentLoaded", () => {
     openHomeDashboardPage(true, false);
   };
 
+
   // 5. UNIFIED BACK-BUTTON NAVIGATION ENGINE:
   // - Closes open modals/popovers first
   // - Pops `s24ViewHistoryStack` so EVERY tab/screen brings the user back to the exact previous tab/screen
@@ -5769,17 +6222,20 @@ document.addEventListener("DOMContentLoaded", () => {
       return true;
     }
 
+
     const blessingsArticleModal = document.getElementById("two-blessings-article-modal");
     if (blessingsArticleModal && !blessingsArticleModal.classList.contains("hidden")) {
       blessingsArticleModal.classList.add("hidden");
       return true;
     }
 
+
     // 1A. Close Settings Modal if open
     if (settingsModal && !settingsModal.classList.contains("hidden")) {
       closeSettingsModal();
       return true;
     }
+
 
     // 1B. Close Custom Habit Added Confirmation Modal if open
     const customAddedModal = document.getElementById("custom-habit-added-modal");
@@ -5788,12 +6244,14 @@ document.addEventListener("DOMContentLoaded", () => {
       return true;
     }
 
+
     // 1C. Close Fact / Day History Modal if open
     const factModal = document.getElementById("fact-modal");
     if (factModal && !factModal.classList.contains("hidden")) {
       factModal.classList.add("hidden");
       return true;
     }
+
 
     // 2A. Close Searchable Location Modal if open
     const locOverlay = document.getElementById("s24-loc-modal-overlay");
@@ -5804,6 +6262,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return true;
     }
 
+
     // 2B. Close Header Location Popover if open
     const locPanel = document.getElementById("bd-loc-cascading-panel");
     if (locPanel && locPanel.classList.contains("is-open")) {
@@ -5811,6 +6270,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (locToggleBtn) locToggleBtn.setAttribute("aria-expanded", "false");
       return true;
     }
+
 
     // 2C. Close 5-Waqt Prayer Time Range Popup on Home Page if open
     if (typeof activeSelectedWaqtPopupId === "string" && activeSelectedWaqtPopupId) {
@@ -5821,8 +6281,10 @@ document.addEventListener("DOMContentLoaded", () => {
       return true;
     }
 
+
     // 3. Pop the LIFO Tab/View History Stack (`s24ViewHistoryStack`) to return to the previous tab!
     const currentViewId = getCurrentActiveViewId();
+
 
     // Remove any trailing entries matching the current view
     while (
@@ -5831,6 +6293,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ) {
       s24ViewHistoryStack.pop();
     }
+
 
     if (s24ViewHistoryStack.length > 0) {
       const previousViewId = s24ViewHistoryStack[s24ViewHistoryStack.length - 1];
@@ -5841,6 +6304,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       return true;
     }
+
 
     // 4. STRICT HOME-PAGE-ONLY EXIT RULE:
     // If stack is empty but the user is NOT on the Home Page (e.g., on Sunnah Grid, Tasbeeh, Stats, or any section),
@@ -5853,6 +6317,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       return true;
     }
+
 
     // 5. User is now on the Home Page (`currentViewId === "home"`) with no previous tabs left in the stack:
     // Require double back-press within 2s on the Home Page to exit the app.
@@ -5870,12 +6335,15 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 });
 
+
 function renderNaflPrayerTimes(now = new Date()) {
   const listEl = document.getElementById("nafl-salah-list");
   if (!listEl) return;
 
+
   const lang = (appState && appState.locale) || "bn";
   const titleEl = document.getElementById("nafl-card-title");
+
 
   if (titleEl) {
     titleEl.textContent =
@@ -5886,7 +6354,9 @@ function renderNaflPrayerTimes(now = new Date()) {
         : "নফল নামাজের সময়সূচী";
   }
 
+
   const items = getNaflPrayersScheduleList(now);
+
 
   listEl.innerHTML = items
     .map((item) => {
@@ -5906,10 +6376,12 @@ function renderNaflPrayerTimes(now = new Date()) {
     .join("");
 }
 
+
 function openNaflHadithModal(naflId) {
   const items = getNaflPrayersScheduleList(new Date());
   const item = items.find((i) => i.id === naflId);
   if (!item) return;
+
 
   const evidenceEl = document.getElementById("modal-evidence");
   const evidenceHeadingEl = evidenceEl?.parentElement?.querySelector("h4");
@@ -5919,18 +6391,22 @@ function openNaflHadithModal(naflId) {
   const wisdomSection = document.getElementById("modal-wisdom")?.parentElement;
   if (wisdomSection) wisdomSection.style.display = "block";
 
+
   document.getElementById("modal-title").textContent = item.title;
   document.getElementById("modal-category").textContent = `${item.timeRangeText} • ${item.rakahBadge}`;
   if (evidenceEl) evidenceEl.textContent = item.evidenceFull;
   const wisdomEl = document.getElementById("modal-wisdom");
   if (wisdomEl) wisdomEl.textContent = item.wisdomFull;
 
+
   document.getElementById("fact-modal").classList.remove("hidden");
   if (typeof pushAppHistoryState === "function") pushAppHistoryState("modal");
 }
 
+
 document.addEventListener("DOMContentLoaded", () => {
   renderNaflPrayerTimes(new Date());
+
 
   const naflCardEl = document.getElementById("nafl-salah-card");
   if (naflCardEl) {
@@ -5946,6 +6422,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
 
 function syncTwoBlessingsCardLocale() {
   const lang = TWO_BLESSINGS_CONTENT[appState.locale] ? appState.locale : "bn";
@@ -5969,20 +6446,24 @@ function syncTwoBlessingsCardLocale() {
   }
 }
 
+
 function openTwoBlessingsArticleModal() {
   const modal = document.getElementById("two-blessings-article-modal");
   if (!modal) return;
   const lang = TWO_BLESSINGS_CONTENT[appState.locale] ? appState.locale : "bn";
   const data = TWO_BLESSINGS_CONTENT[lang];
 
+
   const badgeEl = document.getElementById("blessings-article-badge");
   const titleEl = document.getElementById("blessings-article-title");
   const subEl = document.getElementById("blessings-article-subtitle");
   const bodyEl = document.getElementById("blessings-article-scroll-body");
 
+
   if (badgeEl) badgeEl.textContent = data.articleBadge;
   if (titleEl) titleEl.textContent = data.articleTitle;
   if (subEl) subEl.textContent = data.articleSubtitle;
+
 
   if (bodyEl) {
     bodyEl.innerHTML = data.blocks
@@ -6002,6 +6483,7 @@ function openTwoBlessingsArticleModal() {
               .join("")}</ul>`
           : `<p class="s24-article-text">${blk.text}</p>`;
 
+
         return `
           <article class="s24-article-block ${blockClass}">
             <div class="s24-article-block-head">
@@ -6017,23 +6499,28 @@ function openTwoBlessingsArticleModal() {
     bodyEl.scrollTop = 0;
   }
 
+
   modal.classList.remove("hidden");
   if (navigator.vibrate) navigator.vibrate(14);
   if (typeof pushAppHistoryState === "function") pushAppHistoryState("modal");
 }
+
 
 function closeTwoBlessingsArticleModal() {
   const modal = document.getElementById("two-blessings-article-modal");
   if (modal) modal.classList.add("hidden");
 }
 
+
 document.addEventListener("DOMContentLoaded", () => {
   syncTwoBlessingsCardLocale();
+
 
   function bindTwoBlessingsCtaOnlyTrigger() {
     const ctaBtn = document.getElementById("blessings-card-cta");
     if (!ctaBtn || ctaBtn.dataset.s24CtaBound === "1") return;
     ctaBtn.dataset.s24CtaBound = "1";
+
 
     ctaBtn.addEventListener("click", (e) => {
       const targetTrigger = e.target.closest("#blessings-card-cta[data-open-blessings-article='true']");
@@ -6043,11 +6530,14 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   bindTwoBlessingsCtaOnlyTrigger();
+
 
   const closeTopBtn = document.getElementById("close-blessings-article-top-btn");
   const closeBottomBtn = document.getElementById("close-blessings-article-btn");
   const modalOverlay = document.getElementById("two-blessings-article-modal");
+
 
   if (closeTopBtn) closeTopBtn.addEventListener("click", closeTwoBlessingsArticleModal);
   if (closeBottomBtn) closeBottomBtn.addEventListener("click", closeTwoBlessingsArticleModal);
@@ -6056,6 +6546,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (e.target === modalOverlay) closeTwoBlessingsArticleModal();
     });
   }
+
 
   const langSwitcher = document.getElementById("lang-switcher");
   if (langSwitcher) {
@@ -6067,6 +6558,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
 
 function syncFourQualitiesCardLocale() {
   const lang = FOUR_QUALITIES_CONTENT[appState.locale] ? appState.locale : "bn";
@@ -6090,20 +6582,24 @@ function syncFourQualitiesCardLocale() {
   }
 }
 
+
 function openFourQualitiesArticleModal() {
   const modal = document.getElementById("four-qualities-article-modal");
   if (!modal) return;
   const lang = FOUR_QUALITIES_CONTENT[appState.locale] ? appState.locale : "bn";
   const data = FOUR_QUALITIES_CONTENT[lang];
 
+
   const badgeEl = document.getElementById("qualities-article-badge");
   const titleEl = document.getElementById("qualities-article-title");
   const subEl = document.getElementById("qualities-article-subtitle");
   const bodyEl = document.getElementById("qualities-article-scroll-body");
 
+
   if (badgeEl) badgeEl.textContent = data.articleBadge;
   if (titleEl) titleEl.textContent = data.articleTitle;
   if (subEl) subEl.textContent = data.articleSubtitle;
+
 
   if (bodyEl) {
     bodyEl.innerHTML = data.blocks
@@ -6123,6 +6619,7 @@ function openFourQualitiesArticleModal() {
               .join("")}</ul>`
           : `<p class="s24-article-text">${blk.text}</p>`;
 
+
         return `
           <article class="s24-article-block ${blockClass}">
             <div class="s24-article-block-head">
@@ -6138,20 +6635,24 @@ function openFourQualitiesArticleModal() {
     bodyEl.scrollTop = 0;
   }
 
+
   modal.classList.remove("hidden");
   if (navigator.vibrate) navigator.vibrate(14);
   if (typeof pushAppHistoryState === "function") pushAppHistoryState("modal");
 }
+
 
 function closeFourQualitiesArticleModal() {
   const modal = document.getElementById("four-qualities-article-modal");
   if (modal) modal.classList.add("hidden");
 }
 
+
 function bindFourQualitiesCtaOnlyTrigger() {
   const ctaBtn = document.getElementById("qualities-card-cta");
   if (!ctaBtn || ctaBtn.dataset.s24QualitiesCtaBound === "1") return;
   ctaBtn.dataset.s24QualitiesCtaBound = "1";
+
 
   ctaBtn.addEventListener("click", (e) => {
     const targetTrigger = e.target.closest("#qualities-card-cta[data-open-qualities-article='true']");
@@ -6161,13 +6662,16 @@ function bindFourQualitiesCtaOnlyTrigger() {
   });
 }
 
+
 document.addEventListener("DOMContentLoaded", () => {
   syncFourQualitiesCardLocale();
   bindFourQualitiesCtaOnlyTrigger();
 
+
   const closeTopBtn = document.getElementById("close-qualities-article-top-btn");
   const closeBottomBtn = document.getElementById("close-qualities-article-btn");
   const modalOverlay = document.getElementById("four-qualities-article-modal");
+
 
   if (closeTopBtn) closeTopBtn.addEventListener("click", closeFourQualitiesArticleModal);
   if (closeBottomBtn) closeBottomBtn.addEventListener("click", closeFourQualitiesArticleModal);
@@ -6177,6 +6681,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   const langSwitcher = document.getElementById("lang-switcher");
   if (langSwitcher) {
     langSwitcher.addEventListener("change", () => {
@@ -6185,48 +6690,18 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 
+
 // ============================================================================
-// STRICT ANTI-COPY, CONTEXT-MENU & SELECTION LOCK (ANDROID WEBVIEW & PWA)
+// ACCESSIBILITY-FRIENDLY INTERACTION GUARD (ALLOWS TEXT SELECTION & SCREEN READERS)
 // ============================================================================
-(function initStrictAntiCopyProtection() {
-  const isEditableField = (target) => {
-    if (!target || !(target instanceof Element)) return false;
-    return Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
-  };
-
-  document.addEventListener("selectstart", (e) => {
-    if (!isEditableField(e.target)) {
-      e.preventDefault();
-    }
-  }, { capture: true });
-
-  document.addEventListener("contextmenu", (e) => {
-    if (!isEditableField(e.target)) {
-      e.preventDefault();
-    }
-  }, { capture: true });
-
-  document.addEventListener("copy", (e) => {
-    if (!isEditableField(e.target)) {
-      e.preventDefault();
-      if (e.clipboardData) {
-        e.clipboardData.setData("text/plain", "");
-      }
-    }
-  }, { capture: true });
-
-  document.addEventListener("cut", (e) => {
-    if (!isEditableField(e.target)) {
-      e.preventDefault();
-    }
-  }, { capture: true });
-
+(function initAccessibilityFriendlyUiGuard() {
   document.addEventListener("dragstart", (e) => {
-    if (!isEditableField(e.target)) {
+    if (e.target && e.target instanceof HTMLImageElement) {
       e.preventDefault();
     }
   }, { capture: true });
 })();
+
 
 // ============================================================================
 // V14.0 FOUR PROFOUND QURANIC REFLECTION AYATS CAROUSEL & CORNER `i` MODAL
@@ -6234,6 +6709,7 @@ document.addEventListener("DOMContentLoaded", () => {
 function renderReflectionAyatsCarousel() {
   const trackEl = document.getElementById("s24-ayats-carousel-track");
   if (!trackEl || typeof REFLECTION_AYATS_CONTENT === "undefined") return;
+
 
   const lang = (appState && appState.locale) || "bn";
   const titleEl = document.getElementById("s24-ayats-section-title");
@@ -6246,8 +6722,10 @@ function renderReflectionAyatsCarousel() {
         : "আল-কুরআনের গূঢ় তাৎপর্যপূর্ণ আয়াত";
   }
 
+
   const infoTitleAttr =
     lang === "ar" ? "التفسير والتأمل" : lang === "en" ? "Tafsir & Reflection" : "তাফসির ও গূঢ় তাৎপর্য";
+
 
   trackEl.innerHTML = REFLECTION_AYATS_CONTENT.map((ayat, idx) => {
     const surahRef =
@@ -6256,6 +6734,7 @@ function renderReflectionAyatsCarousel() {
       lang === "ar" ? ayat.badge_ar : lang === "en" ? ayat.badge_en : ayat.badge_bn;
     const translation =
       lang === "ar" ? "" : lang === "en" ? ayat.translation_en : ayat.translation_bn;
+
 
     return `
       <article class="s24-ayat-float-card" data-ayat-index="${idx}" data-ayat-id="${ayat.id}">
@@ -6277,10 +6756,12 @@ function renderReflectionAyatsCarousel() {
   }).join("");
 }
 
+
 function openReflectionAyatModal(ayatId) {
   if (typeof REFLECTION_AYATS_CONTENT === "undefined") return;
   const ayat = REFLECTION_AYATS_CONTENT.find((item) => item.id === ayatId);
   if (!ayat) return;
+
 
   const lang = (appState && appState.locale) || "bn";
   const surahRef =
@@ -6298,6 +6779,7 @@ function openReflectionAyatModal(ayatId) {
   const actBody =
     lang === "ar" ? ayat.actionBody_ar : lang === "en" ? ayat.actionBody_en : ayat.actionBody_bn;
 
+
   const modalTitleEl = document.getElementById("modal-title");
   const modalCatEl = document.getElementById("modal-category");
   const evidenceEl = document.getElementById("modal-evidence");
@@ -6305,6 +6787,7 @@ function openReflectionAyatModal(ayatId) {
   const evidenceHeadingEl = evidenceEl?.parentElement?.querySelector("h4");
   const wisdomSection = wisdomEl?.parentElement;
   const wisdomHeadingEl = wisdomSection?.querySelector("h4");
+
 
   if (modalTitleEl) modalTitleEl.textContent = `${surahRef} — ${badge}`;
   if (modalCatEl) modalCatEl.textContent = translation;
@@ -6314,17 +6797,21 @@ function openReflectionAyatModal(ayatId) {
   if (wisdomHeadingEl) wisdomHeadingEl.textContent = actTitle;
   if (wisdomEl) wisdomEl.textContent = actBody;
 
+
   const modalOverlay = document.getElementById("fact-modal");
   if (modalOverlay) modalOverlay.classList.remove("hidden");
   if (navigator.vibrate) navigator.vibrate(12);
   if (typeof pushAppHistoryState === "function") pushAppHistoryState("modal");
 }
 
+
 document.addEventListener("DOMContentLoaded", () => {
   renderReflectionAyatsCarousel();
 
+
   const trackEl = document.getElementById("s24-ayats-carousel-track");
   const dotsContainer = document.getElementById("s24-ayats-dots");
+
 
   if (trackEl) {
     // Open `i` button description modal ONLY when clicking the top-right `i` button
@@ -6335,6 +6822,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const ayatId = infoBtn.getAttribute("data-ayat-info-id");
       if (ayatId) openReflectionAyatModal(ayatId);
     });
+
 
     // Update pagination dots dynamically on horizontal scroll
     trackEl.addEventListener(
@@ -6362,6 +6850,7 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
+
   if (dotsContainer && trackEl) {
     dotsContainer.addEventListener("click", (e) => {
       const dot = e.target.closest("[data-ayat-dot]");
@@ -6377,10 +6866,3 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
-
-
-
-
-
-
-

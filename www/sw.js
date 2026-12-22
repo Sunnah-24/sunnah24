@@ -1,4 +1,4 @@
-const CACHE_NAME = "sunnah-24-cache-v8-v4.3-modular";
+const CACHE_NAME = "sunnah-24-cache-v9-v4.7-modular";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,7 +9,6 @@ const ASSETS = [
   "./storage.js",
   "./astronomy.js",
   "./ui.js",
-  "./s24_apk_ota_manager.js",
   "./icon.svg",
   "./manifest.json",
   "./privacy.html"
@@ -74,4 +73,5 @@ self.addEventListener("fetch", (e) => {
     })
   );
 });
+
 
